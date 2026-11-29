@@ -1,0 +1,55 @@
+.workspace-help {
+  scroll-margin-top: 100px;
+}
+
+.workflow-help-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.workflow-help-facts > div {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #ffffffa8;
+}
+
+.workflow-help-facts dt {
+  color: #62556f;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.workflow-help-facts dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+}
+
+.workflow-help-links {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.workspace-help .workflow-help-links li {
+  display: grid;
+  gap: 2px;
+}
+
+.workflow-help-links a {
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+}
+
+@media (max-width: 600px) {
+  .page-head { flex-wrap: wrap; }
+  .page-head > div { flex-basis: 100%; }
+  .page-head .help-button { min-height: 44px; font-size: 12px; }
+  .workspace-help { scroll-margin-top: 16px; }
+  .workflow-help-facts { grid-template-columns: 1fr; }
+}

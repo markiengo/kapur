@@ -1,0 +1,10 @@
+node_modules/
+.venv/
+dist/
+__pycache__/
+.kapur/
+test-results/
+playwright-report/
+.env
+.env.*
+docs/design/references/

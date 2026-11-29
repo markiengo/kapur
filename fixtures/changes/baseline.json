@@ -1,0 +1,47 @@
+{
+  "title": "Baseline model output",
+  "revision": "v1",
+  "synthetic": true,
+  "rows": [
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "10-year",
+      "metric": "Peak outflow",
+      "unit": "cfs",
+      "value": "3.2",
+      "anchor": "row-1"
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "100-year",
+      "metric": "Peak water level",
+      "unit": "ft",
+      "value": "812.4",
+      "anchor": "row-2"
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "100-year",
+      "metric": "Storage volume",
+      "unit": "ft³",
+      "value": "12000",
+      "anchor": "row-3"
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "2-year",
+      "metric": "Peak outflow",
+      "unit": "cfs",
+      "value": "1.10",
+      "anchor": "row-4"
+    }
+  ]
+}

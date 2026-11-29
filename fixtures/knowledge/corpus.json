@@ -1,0 +1,256 @@
+[
+  {
+    "id": "D1",
+    "family": "project-brief",
+    "title": "Synthetic Cedar Creek Project Brief",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "project-scope",
+        "heading": "Project scope",
+        "passage": "The Cedar Creek project covers the east parking area and drainage basins B-01 and B-02.",
+        "terms": "scope scope-of-work cover covers area parking drainage improvements include site syn-001"
+      },
+      {
+        "anchor": "revision-packet",
+        "heading": "Revision comparison packet",
+        "passage": "The revision-comparison source packet covers basin B-01.",
+        "terms": "revision comparison source packet covers covered basin"
+      }
+    ]
+  },
+  {
+    "id": "D2",
+    "family": "review-procedure",
+    "title": "Synthetic Document Review Procedure",
+    "revision": "v1",
+    "status": "superseded",
+    "replacement": "D3",
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "review-completion",
+        "heading": "Review completion",
+        "passage": "A preparer alone could complete the document review.",
+        "terms": "preparer author alone complete document review"
+      },
+      {
+        "anchor": "review-record",
+        "heading": "Review record",
+        "passage": "The source revision identifier was optional on the review record.",
+        "terms": "source version revision identifier record include"
+      }
+    ]
+  },
+  {
+    "id": "D3",
+    "family": "review-procedure",
+    "title": "Synthetic Document Review Procedure",
+    "revision": "v2",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "review-completion",
+        "heading": "Review completion",
+        "passage": "Document review completion requires an independent reviewer.",
+        "terms": "preparer author alone complete completion independent someone somebody besides separate second another review reviewer document sign-off approve"
+      },
+      {
+        "anchor": "review-record",
+        "heading": "Review record",
+        "passage": "Every review record must include the exact source revision identifier.",
+        "terms": "source version revision identifier information record include stamp number exact"
+      }
+    ]
+  },
+  {
+    "id": "D4",
+    "family": "export-reference",
+    "title": "Synthetic Model Export Reference",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "result-fields",
+        "heading": "Result fields",
+        "passage": "Project, scenario, basin, storm event, metric, and unit identify a result in the model export.",
+        "terms": "fields identify result model export key column uniquely identifier"
+      },
+      {
+        "anchor": "incompatible-units",
+        "heading": "Incompatible units",
+        "passage": "Values with incompatible units require manual review. Do not convert units silently.",
+        "terms": "incompatible mismatched different units unit values comparison happens conversion convert"
+      }
+    ]
+  },
+  {
+    "id": "D5",
+    "family": "runoff-guide",
+    "title": "Synthetic Runoff Summary Task Guide",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "run-approval",
+        "heading": "Run approval",
+        "passage": "Approval covers the selected input contents and revision, ordered transformations, and generated Python.",
+        "terms": "human approve approved approval replaying replay summary task input script steps"
+      },
+      {
+        "anchor": "run-output",
+        "heading": "Run output",
+        "passage": "Successful summary replay creates a new summary CSV and execution log. The source is unchanged.",
+        "terms": "successful success summary replay produce generates output yields execution log results artifact creates"
+      }
+    ]
+  },
+  {
+    "id": "D6",
+    "family": "review-checklist",
+    "title": "Synthetic Reviewer Checklist",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "flagged-passage",
+        "heading": "Flagged passage review",
+        "passage": "Inspect the source passage and units. Record the review decision and give a reason when dismissing a finding. Preserve the original documents.",
+        "terms": "inspect record reviewing review flagged passage finding decision dismiss dismissal checklist",
+        "related": [
+          "D3",
+          "review-record"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "D7",
+    "family": "drainage-issue-checklist",
+    "title": "Synthetic Drainage Report Issue Checklist",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "before-issue",
+        "heading": "Before issuing a drainage report",
+        "passage": "Before issuing a drainage report in this exercise, check that the report, model export, and calculation handoff use the same source revision. Check basin and storm-event labels, reported values and units, and links to supporting calculations. Record unresolved findings and their disposition; do not describe an unresolved technical issue as resolved. Confirm that the independent review and issue record are complete. This checklist does not establish a permit limit or authorize an issue.",
+        "terms": "check checklist inspect verify required drainage report issuing issue release ready readiness prepare preparation",
+        "unsupportedTerms": "permit legally legal discharge limit authorize authorization",
+        "answerScope": {
+          "actions": "check checklist inspect verify prepare preparation readiness",
+          "fieldsWithoutValues": ["values", "units", "source revision", "basin", "storm event", "unresolved findings"]
+        },
+        "related": ["D3", "review-record"]
+      },
+      {
+        "anchor": "issue-package",
+        "heading": "Drainage issue package",
+        "passage": "The synthetic drainage issue package contains the report revision, matching model export, calculation handoff, review decision log, and a list of unresolved findings. Preserve the original inputs and identify every attachment by filename and revision.",
+        "terms": "drainage issue package include included contain goes attach attachment deliverable document file",
+        "answerScope": {
+          "actions": "include contain goes attach attachment contents package",
+          "fieldsWithoutValues": ["report revision", "model export", "unresolved findings", "filename"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "D8",
+    "family": "calculation-handoff",
+    "title": "Synthetic Calculation Handoff Guide",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "handoff-contents",
+        "heading": "Calculation handoff contents",
+        "passage": "A calculation handoff includes the project and basin, scenario and storm event, source filenames and exact revisions, assumptions, calculation method, input and output units, and links to supporting calculations. Identify the preparer and reviewer roles, record the review status, and list open questions. These example documents do not assign named staff.",
+        "terms": "calculation calculations handoff handover include contents contain attach prepare prepared information record package send next engineer",
+        "answerScope": {
+          "actions": "include contents contain attach prepare record handover",
+          "fieldsWithoutValues": ["method", "assumptions", "units", "filenames", "exact revisions", "review status"]
+        }
+      },
+      {
+        "anchor": "handoff-recheck",
+        "heading": "Rechecking a calculation handoff",
+        "passage": "When a source revision changes, recheck affected calculations, update the handoff's source references, and record what was rechecked. A completed review of an earlier revision does not establish that the changed calculations have been reviewed.",
+        "terms": "calculation handoff recheck revision changed changes update source review earlier carry forward",
+        "answerScope": {
+          "actions": "recheck update",
+          "triggerActions": "recheck update"
+        }
+      }
+    ]
+  },
+  {
+    "id": "D9",
+    "family": "model-revision-register",
+    "title": "Synthetic Model Revision Register Guide",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "register-fields",
+        "heading": "Revision register fields",
+        "passage": "Each model revision register entry records the model filename, exact revision identifier, scenario, affected basins and storm events, a description of the change, linked report and calculation references, and review status. Keep earlier entries so a reviewer can trace the change history. This guide defines register fields; it does not contain the project's actual revision register.",
+        "terms": "model revision register fields column entry record include information log track contain",
+        "unsupportedTerms": "actual latest current project",
+        "answerScope": {
+          "actions": "fields column entry record include log track contain",
+          "fieldsWithoutValues": ["model filename", "revision identifier", "scenario", "affected basins", "storm events", "review status"]
+        }
+      },
+      {
+        "anchor": "unmatched-revision",
+        "heading": "Unmatched source revisions",
+        "passage": "If a report reference does not match its model revision, record the mismatch as an open finding and identify the affected report passage. Confirm the intended source revision before updating the report. Do not silently replace a source reference or mark the mismatch resolved without review.",
+        "terms": "report model revision source reference mismatch mismatched unmatched matches different handle happens",
+        "answerScope": {
+          "actions": "handle happens record confirm update mismatch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "D10",
+    "family": "onboarding-tools",
+    "title": "Synthetic Engineering Lab Tool Guide",
+    "revision": "v1",
+    "status": "current",
+    "replacement": null,
+    "synthetic": true,
+    "sections": [
+      {
+        "anchor": "choose-workflow",
+        "heading": "Choose a demo workflow",
+        "passage": "Use Review revisions to compare the prepared model exports and inspect affected report passages. Use Find project guidance to retrieve exact passages from the synthetic document library. Use Automate a report to record table steps, inspect the generated Python, approve the selected input and steps, and run a summary. Each workflow can be reset independently.",
+        "terms": "onboarding get start started getting tool tools workflow workflows choose demo lab engineer new available"
+      },
+      {
+        "anchor": "guidance-limits",
+        "heading": "Guidance search limits",
+        "passage": "Find project guidance matches each complete question independently against current synthetic source passages. Conversation history preserves earlier answers and their evidence; it does not supply context to later questions. Restate the subject in each question. The demo has no live AI model, company document connection, or permission to issue an engineering report.",
+        "terms": "guidance search limitations limits conversation conversational history followup follow up context questions independently live ai model connected company documents"
+      }
+    ]
+  }
+]

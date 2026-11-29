@@ -1,0 +1,7 @@
+basin_id,scenario,storm_event,peak_outflow_cfs,storage_volume_ft3
+B-02,existing,10-year,3.0,6000
+B-02,proposed,10-year,2.2,7500
+B-01,existing,10-year,4.5,9000
+B-01,proposed,10-year,3.6,10800
+B-02,proposed,100-year,4.8,11000
+B-01,proposed,100-year,6.2,13500

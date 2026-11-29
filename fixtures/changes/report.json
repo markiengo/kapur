@@ -1,0 +1,62 @@
+{
+  "title": "Narrative report",
+  "revision": "R1",
+  "synthetic": true,
+  "rows": [
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "10-year",
+      "metric": "Peak outflow",
+      "unit": "cfs",
+      "value": "3.2",
+      "anchor": "paragraph-1",
+      "text": "The 10-year event for basin B-01 has a peak outflow of 3.2 cfs in the proposed scenario."
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "100-year",
+      "metric": "Peak water level",
+      "unit": "ft",
+      "value": "812.4",
+      "anchor": "paragraph-2",
+      "text": "The 100-year event for basin B-01 has a peak water level of 812.4 ft in the proposed scenario."
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "100-year",
+      "metric": "Storage volume",
+      "unit": "ft³",
+      "value": "13500",
+      "anchor": "paragraph-3",
+      "text": "The 100-year event for basin B-01 has a storage volume of 13500 ft³ in the proposed scenario."
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-01",
+      "event": "2-year",
+      "metric": "Peak outflow",
+      "unit": "cfs",
+      "value": "1.1",
+      "anchor": "paragraph-4",
+      "text": "The 2-year event for basin B-01 has a peak outflow of 1.1 cfs in the proposed scenario."
+    },
+    {
+      "project": "SYN-001",
+      "scenario": "Proposed",
+      "basin": "B-02",
+      "event": "10-year",
+      "metric": "Peak outflow",
+      "unit": "cfs",
+      "value": "2.4",
+      "anchor": "paragraph-5",
+      "text": "The 10-year event for basin B-02 has a peak outflow of 2.4 cfs in the proposed scenario."
+    }
+  ]
+}
