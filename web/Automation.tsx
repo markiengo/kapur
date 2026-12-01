@@ -225,6 +225,7 @@ export default function Automation(){
   function reset() {
     setResetWarning(false)
     setApprovalIntent(undefined)
+    setApprover('')
     const next = crypto.randomUUID()
     try { localStorage.setItem(SESSION_KEY,next) } catch { setStorageError('Your browser could not keep this session after reload.') }
     setSession(next)
@@ -331,7 +332,7 @@ export default function Automation(){
       <button type="button" className="auto-button subtle" onClick={()=>setResetWarning(true)} disabled={!!pending}><RotateCcw size={15}/>Reset demo and erase run history</button>
     </div>
     {resetWarning && <section className="auto-confirmation auto-reset-warning" aria-label="Confirm reset">
-      <div><strong>Reset this demo?</strong><p>This starts a new session. Runs in the current session will disappear from this page. Saved recipes and files you already downloaded stay available.</p></div>
+      <div><strong>Reset this demo?</strong><p>This starts a new session. Runs in the current session will disappear from this page, and the approver name will be cleared. Saved recipes and files you already downloaded stay available.</p></div>
       <div className="auto-confirmation-actions"><button type="button" className="auto-button subtle" onClick={()=>setResetWarning(false)}>Cancel reset</button><button type="button" className="auto-button danger" onClick={reset}>Reset and clear run history</button></div>
     </section>}
 
