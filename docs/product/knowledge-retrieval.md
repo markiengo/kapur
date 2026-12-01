@@ -13,7 +13,7 @@ See [shared requirements](README.md) and the [Knowledge verification guide](../.
 3. The app retrieves eligible current passages and answers from their evidence. If the documents do not support an answer, it says so.
 4. Select an answer citation. The source pane highlights the supporting passage and shows its title, revision, status, and section.
 5. Optionally open the superseded procedure from the library. Its replacement is linked and its exclusion from current answers is visible.
-6. Ask another independent question. Select a saved question to reopen its answer and download its exact evidence. The latest 20 completed answers survive reload in the same browser tab.
+6. Ask another independent question. Select a saved question to reopen its answer and download its exact evidence. Completed answers survive reload in the same browser tab; the app does not silently discard older questions after 20.
 7. Cancel a pending search without deleting completed answers, or select **Reset demo** to clear the conversation.
 
 **End state:** the reviewer can inspect the answer's support and confirm which source version was used. Unsupported requests remain unanswered.
@@ -26,7 +26,7 @@ See [shared requirements](README.md) and the [Knowledge verification guide](../.
 - Supported answers with source citations, plus a separate unsupported-answer state.
 - Source pane that preserves the question and answer while highlighting evidence.
 - Inspectable older versions, per-answer exports, and per-question evaluation results for the original ten questions plus added-source, paraphrase, and refusal cases.
-- Bounded conversation history that preserves each completed question, answer, citations, and source snapshot. Each request matches independently; previous turns never supply implied context.
+- Session-scoped conversation history that preserves each completed question, answer, citations, and source snapshot without silently evicting older turns. A storage failure is visible. Each request matches independently; previous turns never supply implied context.
 - Visible engine mode and recoverable retrieval or model errors. No exact-question-to-canned-answer lookup.
 
 ## Synthetic corpus
@@ -98,7 +98,7 @@ Procedural sections also declare `answerScope`. Its `actions` identify the reque
 | KR-08 | Submit empty input, submit repeatedly, or trigger a processing failure. | Empty input is blocked; work in progress is visible; retries recover. An older response cannot appear as the answer to a newer submitted question. |
 | KR-09 | Run Q01-Q10 through the actual answer service. | All ten expected outcomes pass with individual results, answer text, sources, and failed assertions recorded. Live generation must be assessed for unsupported claims, not only citation presence. |
 | KR-10 | Submit the Q03 paraphrase and modify a current fixture fact in a separate test corpus. | The paraphrase retrieves D3. Reindexing the modified corpus changes the supported answer accordingly. This demonstrates retrieval beyond a fixed answer table. |
-| KR-11 | Ask several questions, select an earlier one, download, reload, and reset. | The latest 20 completed answers and their exact evidence survive reload. Selecting a turn restores its answer and download. Reset clears the question, conversation, source selection, and transient errors while preserving corpus bytes and downloaded evidence. A failed or canceled search never appears as an earlier completed answer. |
+| KR-11 | Ask more than 20 questions, select an earlier one, download, reload, and reset. | Completed answers and their exact evidence survive reload without silently evicting the earliest question. Selecting a turn restores its answer and download. Reset clears the question, conversation, source selection, and transient errors while preserving corpus bytes and downloaded evidence. A failed or canceled search never appears as an earlier completed answer. |
 | KR-12 | Inspect answer-engine status and simulate unavailable generation. | The UI truthfully identifies model synthesis or explicitly selected extractive answering. Missing credentials or a provider failure never silently becomes fabricated live output. |
 | KR-13 | Reload saved answers after corpus changes. | A source-change notice gates the answer. **Inspect saved snapshot** explicitly opens historical evidence, labeled as not current guidance. **Find answer** searches the current corpus. |
 

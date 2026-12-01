@@ -1,5 +1,7 @@
 # Reference-led UI revision
 
+Historical design note from November 28, 2026. For the current visual system, use the [interface guide](../design/README.md).
+
 November 28, 2026. Implements the user's supplied wallet and fitness references in the existing Kapur app. The wallet reference guides the pale canvas, charcoal pill controls, slim navigation, rounded surfaces, and spacing. Peach, mint, lilac, and blue differentiate document roles and workflows. The engineering content remains real synthetic-fixture data.
 
 ## Decisions implemented

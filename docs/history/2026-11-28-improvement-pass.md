@@ -1,5 +1,7 @@
 # Demo improvement pass
 
+Historical implementation note from November 28, 2026. For current behavior, use the [product guide](../product/README.md) and verification suite.
+
 ## Goal and evidence
 
 Keep the three workflows independently understandable and usable with prepared synthetic data. Browser rehearsal found that the six-document library cannot answer a practical drainage-report issue checklist question. Revision review records decisions but lacks a concise human handoff. Automation describes reuse but offers no named recipe shelf.

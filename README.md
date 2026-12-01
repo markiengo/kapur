@@ -25,4 +25,4 @@ Install Chromium with `npx playwright install chromium`. Run `npm run verify:all
 
 For individual browser actions, run `npm run control -- start` in a separate terminal. Then use `npm run control -- help` for workflow and debugging commands. The [control CLI guide](.agents/skills/verify-kapur/control.md) covers snapshots, downloads, traces, resets, and isolated sessions. Run `npm run verify:control` to test the CLI, and `npm run control -- stop` to stop its services while retaining evidence.
 
-The [product specification](docs/product/README.md) describes the workflows and expected outputs. The [interface brief](docs/design/README.md) and [stack decision](docs/architecture/stack.md) record design and runtime choices.
+The [documentation map](docs/README.md) separates current product, interface, and architecture guides from dated research and implementation notes. The detailed workflow contracts remain under `docs/product/`.

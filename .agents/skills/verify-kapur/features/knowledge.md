@@ -6,7 +6,7 @@
 - Inspect an exact highlighted passage, document revision, status, and synthetic label.
 - Browse superseded D2 and follow its replacement to D3 without making D2 answer evidence.
 - Distinguish an unsupported question from a failed request, invalid evidence, and changed sources.
-- Download a reproducible answer receipt, reopen any of the latest 20 completed answers after reload, and reset only Knowledge.
+- Download a reproducible answer receipt, reopen completed answers after reload, and reset only Knowledge.
 - Choose a question category, cancel a pending search, and inspect older saved evidence explicitly after sources change.
 
 ## How to get to it (user POV)
@@ -28,7 +28,7 @@ The added journeys ask a two-part question answered by D8 and D9, a partly answe
 | KR-08 | Pending state disables duplicate submissions; reset cancels a held response; a late response cannot replace a newer answer; failed work cannot resurrect the previous saved answer on reload. |
 | KR-09 | The original ten-question oracle plus paraphrases, new-source questions, and unsupported detail variants record 52 individual outcomes, passages, citations, and assertion failures. Procedural questions are contrasted with unavailable project methods, assumptions, values, and schedules. |
 | KR-10; APP-03 | A temporary corpus changes D3's reviewer requirement and fingerprint, and the actual answer engine returns the changed fact. Original fixture bytes remain intact. |
-| KR-11, KR-13; APP-08, APP-09 | Bounded 20-turn persistence, prior-answer citations and downloads after reload, cancel/reset behavior, source-change notice and explicit saved-snapshot inspection, legacy-storage recovery, and independent deterministic replay of the exported corpus snapshot. |
+| KR-11, KR-13; APP-08, APP-09 | Persistence beyond 20 turns without silent eviction, prior-answer citations and downloads after reload, cancel/reset behavior, source-change notice and explicit saved-snapshot inspection, legacy-storage recovery, and independent deterministic replay of the exported corpus snapshot. |
 | APP-04, APP-10 | Synthetic labels, JSON exports, consequential screenshots, traces, and a reproducible recorded browser journey retained by the runner. A five-minute human demonstration remains a rehearsal target, not a measured usability result. |
 
 Review `knowledge-evaluation.json` for each question's result and failed assertions. Browser proof includes `knowledge-initial-1440.png`, `knowledge-citation.png`, `knowledge-recoverable-error.png`, `knowledge-pending.png`, `knowledge-stale-corpus.png`, `knowledge-multisource-1280.png`, `knowledge-multisource-1440.png`, `knowledge-multisource-390.png`, and `knowledge-mobile-source.png`. Videos and trace archives accompany each browser journey.
@@ -43,6 +43,6 @@ The app deliberately uses extractive answering, with no configured live model or
 
 New procedural sections declare answer scope, supported actions, and fields whose values are not supplied. The guide may say to record a calculation method without establishing that method. Temporal checks distinguish a recheck trigger from a future schedule. Evaluation pairs unsupported value/schedule requests with supported checklist, handoff, register, and conditional recheck questions.
 
-Starting a search clears the active selection and retains completed turns. A failure or cancel cannot resurrect the previous selection on reload. The latest 20 completed answers remain in `sessionStorage`; each turn stores its own source snapshot, and each query matches independently. A valid older single-answer record migrates into a one-turn conversation. Malformed saved evidence prompts recovery without rendering unverifiable citations.
+Starting a search clears the active selection and retains completed turns. A failure or cancel cannot resurrect the previous selection on reload. Completed answers remain in `sessionStorage` without a 20-turn eviction; each turn stores its own source snapshot, and each query matches independently. A valid older single-answer record migrates into a one-turn conversation. Malformed saved evidence prompts recovery without rendering unverifiable citations.
 
 Changed documents prompt a new search. **Inspect saved snapshot** opens the original evidence with an explicit historical notice, and its source status reads **Current when saved**. Reset cancels pending work and clears the question, conversation, source selection, and transient errors without changing corpus files or downloaded evidence. A tab's storage quota can prevent persistence; the UI then offers downloads through a visible storage warning.

@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-Open **Automate a report** from the workspace navigation. Export A is the demonstration input. A fresh browser shows the bundled four-step recipe with two of six rows retained. **Reset demo and erase run history** first opens an in-page warning; **Reset and clear run history** confirms it. **View source rows** reveals all six. An enabled **Add filter** shortcut starts a new recording with `Scenario = proposed` and narrows the source to four rows. The route and control CLI name remain `automation`.
+Open **Automate a report** from the workspace navigation. Export A is the demonstration input. A fresh browser shows the bundled four-step recipe with two of six rows retained. **Reset demo and erase run history** first opens an in-page warning; **Reset and clear run history** confirms it, clearing the approver name and disabling Approve until a new name is entered. Canceling reset preserves the name. **View source rows** reveals all six. An enabled **Add filter** shortcut starts a new recording with `Scenario = proposed` and narrows the source to four rows. The route and control CLI name remain `automation`.
 
 ## Driving it with Playwright
 
