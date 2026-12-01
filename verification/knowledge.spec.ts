@@ -67,6 +67,19 @@ test('two-part questions cite each supported passage and name unsupported parts'
   const concrete='What is the permitted concrete strength for the culvert?'
   const superseded='Was the source revision identifier optional on the review record?'
   const ask=async(question:string)=>(await request.post('/api/knowledge/answer',{data:{question}})).json()
+  const handoff='What should a calculation handoff include, and which document should I use to record it?'
+  const handoffResults=await Promise.all(Array.from({length:8},()=>ask(handoff)))
+  for(const item of handoffResults){
+    expect(item.status).toBe('supported')
+    expect(item.citations.map((source:{documentId:string;anchor:string})=>source.documentId+':'+source.anchor)).toEqual(['D8:handoff-contents'])
+    expect(item.message).toContain('Not covered in the documents: which document should I use to record it')
+  }
+  const handoffDocument=await ask('Which document should I use to record a calculation handoff?')
+  expect(handoffDocument.status).toBe('unsupported')
+  expect(handoffDocument.message).toContain('Which document should I use to record a calculation handoff')
+  const issue=await ask('How do I issue a drainage report?')
+  expect(issue.citations.map((source:{documentId:string;anchor:string})=>source.documentId+':'+source.anchor)).toEqual(['D7:before-issue','D3:review-record'])
+  expect(issue.message).toContain('Did you mean: What should I check before issuing a drainage report?')
   const combined=await ask(register)
   expect(combined.status).toBe('supported')
   expect(combined.citations.map((item:{documentId:string;anchor:string})=>item.documentId+':'+item.anchor)).toEqual(['D9:register-fields'])
@@ -140,7 +153,7 @@ test('three proof questions run from the visible checklist with inspectable evid
   await expect(answer.getByRole('status')).toContainText('Downloaded: SYN-001_synthetic_knowledge_answer.json')
   await proof.getByRole('button',{name:evidence[9].question,exact:true}).click()
   await ask.click()
-  await expect(answer.getByText('The demo documents do not support an answer.')).toBeVisible()
+  await expect(answer.getByText(/Not covered in the documents: What is the legally permitted discharge limit for this site/)).toBeVisible()
   await expect(answer.getByRole('button',{name:/Open citation/})).toHaveCount(0)
   const saved=answer.getByRole('button',{name:'Reopen question 2: Which fields should a model revision register record?'})
   await expect(saved).toBeVisible()
@@ -236,7 +249,7 @@ test('Knowledge shows the citation, preserves the answer, exports it, and distin
 
   await question.fill(evidence[9].question)
   await ask.click()
-  await expect(page.getByText('The demo documents do not support an answer.')).toBeVisible()
+  await expect(page.getByText(/Not covered in the documents: What is the legally permitted discharge limit for this site/)).toBeVisible()
   await expect(page.getByRole('button',{name:/Open citation/})).toHaveCount(0)
   await page.route('**/api/knowledge/answer', route => route.fulfill({status:503, body:'temporary failure'}), {times:1})
   await question.fill(evidence[10].question)
@@ -246,7 +259,7 @@ test('Knowledge shows the citation, preserves the answer, exports it, and distin
   await page.screenshot({path:info.outputPath('knowledge-recoverable-error.png')})
   await page.reload()
   await expect(page.getByRole('button',{name:/Open citation/})).toHaveCount(0)
-  await expect(page.getByText('The demo documents do not support an answer.')).toHaveCount(0)
+  await expect(page.getByText(/Not covered in the documents: What is the legally permitted discharge limit for this site/)).toHaveCount(0)
   await question.fill(evidence[10].question)
   await ask.click()
   await expect(citation).toBeVisible()
@@ -381,7 +394,7 @@ test('library and invalid-evidence errors recover without fabricated or stale an
   }, {times:1})
   await ask.click()
   await expect(page.getByRole('alert')).toContainText('invalid evidence')
-  await expect(page.getByText('The demo documents do not support an answer.')).toHaveCount(0)
+  await expect(page.getByText(/Not covered in the documents: What is the legally permitted discharge limit for this site/)).toHaveCount(0)
   await expect(page.getByText('An unsupported claim that was not in the source.')).toHaveCount(0)
   await expect(page.getByRole('button', {name:/Open citation/})).toHaveCount(0)
   await ask.click()
@@ -433,7 +446,7 @@ test('saved questions reopen their own evidence and downloads after reload', asy
   await expect(drainageCitation).toHaveCount(0)
   await question.fill('And what about that?')
   await ask.click()
-  await expect(page.getByText('The demo documents do not support an answer.')).toBeVisible()
+  await expect(page.getByText(/Not covered in the documents: And what about that/)).toBeVisible()
   await expect(page.getByRole('button', {name:/Open citation/})).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('list', {name:'Saved questions'}).getByRole('listitem')).toHaveCount(3)
@@ -468,7 +481,7 @@ test('saved questions reopen their own evidence and downloads after reload', asy
   await expect(page.getByRole('list', {name:'Saved questions'})).toHaveCount(0)
 })
 
-test('conversation is bounded and cancel retains completed questions', async ({page, request}) => {
+test('saved questions are retained beyond twenty and cancel keeps completed questions', async ({page, request}) => {
   const responses = await Promise.all(Array.from({length:20}, () => request.post('/api/knowledge/answer', {data:{question:evidence[2].question}})))
   const turns = await Promise.all(responses.map(response => response.json()))
   await page.goto('/knowledge')
@@ -480,9 +493,9 @@ test('conversation is bounded and cancel retains completed questions', async ({p
   await ask.click()
   await expect(page.getByRole('button', {name:'Open citation 1: Project scope'})).toBeVisible()
   const stored = await page.evaluate(() => JSON.parse(sessionStorage.getItem('kapur:knowledge:answer')!))
-  expect(stored.turns).toHaveLength(20)
-  expect(stored.turns[0].runId).toBe(turns[1].runId)
-  expect(stored.turns[19].question).toBe(evidence[0].question)
+  expect(stored.turns).toHaveLength(21)
+  expect(stored.turns[0].runId).toBe(turns[0].runId)
+  expect(stored.turns[20].question).toBe(evidence[0].question)
   let release = () => {}
   let finish = () => {}
   const held = new Promise<void>(resolve => {release = resolve})
@@ -502,7 +515,7 @@ test('conversation is bounded and cancel retains completed questions', async ({p
   await finished
   await page.reload()
   await expect(page.getByRole('button', {name:/Open citation/})).toHaveCount(0)
-  await expect(page.getByRole('list', {name:'Saved questions'}).getByRole('listitem')).toHaveCount(20)
-  await page.getByRole('button', {name:'Reopen question 20: ' + evidence[0].question}).click()
+  await expect(page.getByRole('list', {name:'Saved questions'}).getByRole('listitem')).toHaveCount(21)
+  await page.getByRole('button', {name:'Reopen question 21: ' + evidence[0].question}).click()
   await expect(page.getByRole('button', {name:'Open citation 1: Project scope'})).toBeVisible()
 })

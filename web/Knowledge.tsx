@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import {useReducedMotion} from 'motion/react'
 import {ProgressRing} from './Analytics'
 import { ArrowRight, BookOpen, Download, FileText, Info, Link2, MessageSquare, RotateCcw, X } from 'lucide-react'
-import {answerDocuments, conversationLimit, parseAnswer, parseConversation, parseLibrary} from './knowledge-data'
+import {answerDocuments, parseAnswer, parseConversation, parseLibrary} from './knowledge-data'
 import type {Answer, AnswerState, Document, Library} from './knowledge-data'
 import './knowledge.css'
 
@@ -170,7 +170,7 @@ export default function Knowledge() {
       setLibrary({documents: answerDocuments(completed), corpusFingerprint: completed.corpusFingerprint, engine: completed.engine})
       focusAnswer.current=true
       setResult({kind: 'complete', answer: completed})
-      const nextTurns = [...turns, completed].slice(-conversationLimit)
+      const nextTurns = [...turns, completed]
       setTurns(nextTurns)
       setStorageError(!saveConversation(nextTurns, completed.runId, trimmed))
     } catch (error) {
@@ -267,8 +267,8 @@ export default function Knowledge() {
         </div>
         {downloaded && <p className="knowledge-download-status" role="status">{downloaded}</p>}
         {turns.length > 0 && <details className="knowledge-history" open={turns.length > 1}>
-          <summary><MessageSquare size={15} aria-hidden="true"/> Saved questions <span>{turns.length} / {conversationLimit}</span></summary>
-          <p>Latest {conversationLimit} answers saved in this browser tab. Select a question to inspect its evidence. Saved in this tab only — they won't be there in a new tab.</p>
+          <summary><MessageSquare size={15} aria-hidden="true"/> Saved questions <span>{turns.length}</span></summary>
+          <p>Answers are saved in this browser tab. Select a question to inspect its evidence. Download answers you need to keep beyond this tab.</p>
           <ol aria-label="Saved questions">
             {turns.map((turn, index) => <li key={turn.runId}><button type="button" disabled={pending}
               aria-pressed={answer?.runId === turn.runId} aria-label={'Reopen question ' + (index + 1) + ': ' + turn.question}
@@ -298,7 +298,7 @@ export default function Knowledge() {
             </div>)}
             {visibleAnswer.message && <div role="status" className="knowledge-empty knowledge-partial"><Info size={21} aria-hidden="true"/><strong>{visibleAnswer.message}</strong></div>}
           </div> : visibleAnswer ?
-          <div><p className="knowledge-asked">{visibleAnswer.question}</p><div role="status" className="knowledge-empty"><Info size={21} aria-hidden="true"/><div><strong>{visibleAnswer.message}</strong>{visibleAnswer.message==='The demo documents do not support an answer.'&&<p>No passage supports this question as written. Try one of the suggested questions or browse the library topics.</p>}</div></div></div> :
+          <div><p className="knowledge-asked">{visibleAnswer.question}</p><div role="status" className="knowledge-empty"><Info size={21} aria-hidden="true"/><div><strong>{visibleAnswer.message}</strong></div></div></div> :
           <div className="knowledge-start"><span><BookOpen size={28} strokeWidth={1.4}/></span><strong>An answer you can trace</strong><p>Ask a question above. The relevant passage appears here, with a link to the original document.</p></div>}
         {storageError && <p role="status" className="knowledge-error">Browser storage is unavailable. Download completed answers to keep your evidence.</p>}
         {(question || turns.length > 0 || result.kind === 'error' || pending) && <div className="knowledge-reset"><button className="knowledge-quiet" onClick={reset}><RotateCcw size={15} aria-hidden="true"/> Reset demo</button></div>}

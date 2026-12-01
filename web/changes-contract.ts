@@ -8,7 +8,7 @@ export type Documents = Record<Role, Document>
 type Reference = {id:string; kind:Kind|'current'; reason:string; report:Row; before:Row|null; after:Row|null}
 export type Finding = Omit<Reference,'kind'> & {kind:Kind; state:Review}
 type History = {runId:string; findingId:string; from:Review; to:Review; timestamp:string; reason:string; inputFingerprints:Record<Role,string>}
-export type Run = {id:string; packet:Packet; synthetic:true; createdAt:string; documents:Documents; changed:{before:Row; after:Row}[]; findings:Finding[]; references:Reference[]; history:History[]}
+export type Run = {id:string; packet:Packet; session?:string; synthetic:true; createdAt:string; documents:Documents; changed:{before:Row; after:Row}[]; findings:Finding[]; references:Reference[]; history:History[]}
 
 export const roles:Role[] = ['baseline','revised','report']
 export const kindNames = {stale:'Still old',different:'Different from both revisions',unchecked:"Can't check"}
@@ -127,5 +127,5 @@ function isHistory(value:unknown):value is History {
   return ['runId','findingId','timestamp','reason'].every(key=>typeof value[key] === 'string') && isReview(value.from) && isReview(value.to) && roles.every(role=>typeof fingerprints[role] === 'string')
 }
 export function isRun(value:unknown):value is Run {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.createdAt === 'string' && value.synthetic === true && isPacket(value.packet) && isDocuments(value.documents) && arrayOf(value.changed,isChange) && arrayOf(value.findings,isFinding) && arrayOf(value.references,isReference) && arrayOf(value.history,isHistory)
+  return isRecord(value) && typeof value.id === 'string' && (value.session === undefined || typeof value.session === 'string') && typeof value.createdAt === 'string' && value.synthetic === true && isPacket(value.packet) && isDocuments(value.documents) && arrayOf(value.changed,isChange) && arrayOf(value.findings,isFinding) && arrayOf(value.references,isReference) && arrayOf(value.history,isHistory)
 }

@@ -16,7 +16,15 @@ const glossary = [
   ['cfs','Cubic feet per second, a flow rate.'],['ft³','Cubic feet, a storage volume.'],['10-year / 100-year storm','Design storm labels for the chance of an event in a given year.'],['B-01','The basin identifier for the area being calculated.'],['SYN-001','The fictional project identifier used in this demo.'],['Input fingerprints','SHA-256 hashes that identify the exact prepared inputs used in the comparison.'],
 ]
 const storageKey = 'kapur.changes.run'
+const sessionKey = 'kapur.changes.reviewSession'
 const path = '/api/changes'
+function readReviewSession(){
+  const saved=localStorage.getItem(sessionKey)
+  if(saved)return saved
+  const id=crypto.randomUUID()
+  localStorage.setItem(sessionKey,id)
+  return id
+}
 class RequestError extends Error {
   constructor(message:string, readonly status:number){super(message)}
 }
@@ -45,6 +53,7 @@ export default function Changes(){
   const [selected,setSelected] = useState('')
   const [source,setSource] = useState<{role:Role; anchor?:string}|null>(null)
   const sourceDialog = useRef<HTMLDialogElement>(null)
+  const reviewSession = useRef(readReviewSession())
   const reasonInput = useRef<HTMLTextAreaElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const inspector = useRef<HTMLElement>(null)
@@ -65,6 +74,7 @@ export default function Changes(){
   const [review,setReview] = useState('')
   const [reason,setReason] = useState('')
   const [message,setMessage] = useState('')
+  const [resetWarning,setResetWarning] = useState(false)
   const visible = run?.findings.filter(item=>(!kind || item.kind===kind) && (!review || item.state===review)) ?? []
   const finding = visible.find(item=>item.id === selected) ?? visible[0]
   const unchecked = run?.findings.filter(item=>item.kind==='unchecked').length ?? 0
@@ -77,6 +87,7 @@ export default function Changes(){
   const current = run?.references.filter(item=>item.kind==='current').length ?? 0
 
   function showRun(result:Run){
+    if(result.session){reviewSession.current=result.session;localStorage.setItem(sessionKey,result.session)}
     setRun(result)
     setPacket(result.packet)
     setDocuments(result.documents)
@@ -94,38 +105,42 @@ export default function Changes(){
           if (!(cause instanceof RequestError) || cause.status !== 404) {
             localStorage.removeItem(storageKey)
             setMessage('The saved comparison could not be restored ('+(cause instanceof Error?cause.message:'invalid service response')+'). Recomputing from the prepared extracts.')
-            showRun(await request('/runs',isRun,{packet:'partially_corrected'}))
+            showRun(await request('/runs',isRun,{packet:'partially_corrected',session:reviewSession.current,previousRunId:id}))
             return
           }
           localStorage.removeItem(storageKey)
           setMessage('The saved comparison is no longer available. A new comparison has been prepared.')
         }
       }
-      showRun(await request('/runs',isRun,{packet:'partially_corrected'}))
+      showRun(await request('/runs',isRun,{packet:'partially_corrected',session:reviewSession.current}))
     }catch(cause){setError(failure(cause,{kind:'load'}))}
     finally{setBusy(false)}
   }
   useEffect(()=>{void load()},[])
 
-  async function choosePacket(next:Packet){
+  async function choosePacket(next:Packet, reset=false){
+    setResetWarning(false)
+    const previousRunId=reset?undefined:run?.id
+    if(reset){reviewSession.current=crypto.randomUUID();localStorage.setItem(sessionKey,reviewSession.current)}
     setBusy(true); setError(null); setMessage('')
     setPacket(next); setDocuments(null); setRun(null); setSelected(''); setSource(null); setKind(''); setReview(''); setReason('')
     localStorage.removeItem(storageKey)
     try{
-      showRun(await request('/runs',isRun,{packet:next}))
+      showRun(await request('/runs',isRun,{packet:next,session:reviewSession.current,previousRunId}))
+      if(!reset)setMessage('Comparison ready. Matching review decisions and notes were retained.')
     }catch(cause){setError(failure(cause,{kind:'packet',packet:next}))}
     finally{setBusy(false)}
   }
 
   async function compare(){
+    const previousRunId=run?.id
     setBusy(true); setError(null); setMessage(''); setSource(null)
-    localStorage.removeItem(storageKey)
     try{
-      const result=await request('/runs',isRun,{packet})
+      const result=await request('/runs',isRun,{packet,session:reviewSession.current,previousRunId})
       focusResults.current=true
       showRun(result)
       setSource(null); setKind(''); setReview(''); setReason('')
-      setMessage('Comparison complete.')
+      setMessage('Comparison complete. Matching review decisions and notes were retained.')
     }catch(cause){setError(failure(cause,{kind:'compare'}))}
     finally{setBusy(false)}
   }
@@ -186,7 +201,8 @@ export default function Changes(){
         <Listbox label="Example" disabled={busy} value={packet} onChange={next=>{if(isPacket(next))void choosePacket(next)}} options={[{value:'baseline',label:'Original report — 0 of 3 fixed'},{value:'partially_corrected',label:'Partly fixed report — 2 of 3 fixed'}]}/>
       </div>
       {documents && <div className="cp-source-links">{roles.map(role=><button type="button" key={role} onClick={()=>setSource({role})} className={'cp-source-link '+role}><FileText size={17}/><span>{roleNames[role]}</span><ArrowRight size={14}/></button>)}</div>}
-      <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy || !documents} onClick={()=>void compare()}><GitCompareArrows size={17}/> Recompute comparison</button><button className="cp-button cp-quiet" disabled={busy} onClick={()=>void choosePacket('partially_corrected')}><RotateCcw size={15}/> Reset demo</button></div>
+      <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy || !documents} onClick={()=>void compare()}><GitCompareArrows size={17}/> Recompute comparison</button><button className="cp-button cp-quiet" disabled={busy} onClick={()=>run?.history.length?setResetWarning(true):void choosePacket('partially_corrected',true)}><RotateCcw size={15}/> Reset demo</button></div>
+      {resetWarning && <section className="cp-reset-warning" aria-label="Confirm review reset"><strong>Reset clears the recorded review decisions in this demo.</strong><p>Download the pass-on first if you need the notes and decision history.</p><div className="cp-actions"><button className="cp-button" onClick={()=>download('handoff')}>Download pass-on (Markdown)</button><button className="cp-button" onClick={()=>download('evidence')}>Download pass-on (JSON)</button><button className="cp-button" onClick={()=>setResetWarning(false)}>Cancel reset</button><button className="cp-button cp-primary" onClick={()=>void choosePacket('partially_corrected',true)}>Reset and clear decisions</button></div></section>}
     </section>
     {error && <div className="cp-alert" role="alert"><span>{error.message}</span>{error.recovery && <button className="cp-button" disabled={busy} onClick={()=>{if(error.recovery)void retry(error.recovery)}}>Retry request</button>}</div>}
     <div className="cp-message" role="status">{message || (busy ? 'Working…' : '')}</div>

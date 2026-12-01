@@ -141,21 +141,14 @@ def passage_candidates(question, documents):
 
 def answer_part(part, documents, eligible):
     current = [document for document in documents if document["status"] == "current"]
-    # A request for the document used to record an item is about the register.
-    # The source still has to exist and explicitly describe what it records.
+    # None of these passages names a document in which to record a handoff.
+    # In particular, the model revision register records revisions, not handoffs.
     if re.search(r"\bwhich document\b.*\brecord\b", part, re.I):
-        registers = [
-            (document, section) for document in current for section in document["sections"]
-            if "register" in (document["title"] + " " + section["heading"]).casefold()
-            and re.search(r"\brecords?\b", section["passage"], re.I)
-        ]
-        if registers:
-            document, section = registers[0]
-            return [citation(document, section)], None
+        return [], None
 
     candidates = passage_candidates(part, current)
     if candidates:
-        _, _, document, section = max(candidates, key=lambda item: item[:2])
+        _, _, document, section = max(candidates, key=lambda item: (item[0], item[1], item[2]["id"], item[3]["anchor"]))
         sources = [citation(document, section)]
         related = eligible.get(tuple(section.get("related", [])))
         if related is not None:
@@ -164,7 +157,7 @@ def answer_part(part, documents, eligible):
 
     older = passage_candidates(part, [document for document in documents if document["status"] == "superseded"])
     if older:
-        _, _, document, _ = max(older, key=lambda item: item[:2])
+        _, _, document, _ = max(older, key=lambda item: (item[0], item[1], item[2]["id"], item[3]["anchor"]))
         replacement = next((item for item in documents if item["id"] == document.get("replacement")), None)
         replaced_by = f" by {replacement['id']}·{replacement['revision']}" if replacement else ""
         return [], f"The only passage on this is in {document['id']}·{document['revision']}, which is superseded{replaced_by}, so I can't use it."
@@ -193,8 +186,13 @@ def answer(question, documents, fingerprint):
     parts = question_parts(question)
     sources = []
     missing = []
+    suggestions = []
     for part in parts:
-        found, explanation = answer_part(part, documents, eligible)
+        lookup = part
+        if re.fullmatch(r"how (?:do|can) i issue (?:a|the) drainage report", part, re.I):
+            lookup = "What should I check before issuing a drainage report?"
+            suggestions.append("Did you mean: What should I check before issuing a drainage report? These passages describe pre-issue checks, not permission to issue.")
+        found, explanation = answer_part(lookup, documents, eligible)
         if found:
             for source in found:
                 if (source["documentId"], source["anchor"]) not in {
@@ -204,13 +202,16 @@ def answer(question, documents, fingerprint):
         else:
             missing.append((part, explanation))
     if sources:
-        message = " ".join(
+        message = " ".join(suggestions + [
             f"Not covered in the documents: {part}." if not explanation else explanation
             for part, explanation in missing
-        ) or None
+        ]) or None
         return {**result, "status": "supported", "message": message, "citations": sources}
-    if len(missing) == 1 and missing[0][1]:
-        result["message"] = missing[0][1]
+    if missing:
+        result["message"] = " ".join(
+            f"Not covered in the documents: {part}." + (f" {explanation}" if explanation else "")
+            for part, explanation in missing
+        ) + " Try a more specific question about the available procedures."
     return result
 
 

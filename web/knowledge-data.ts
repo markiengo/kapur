@@ -10,12 +10,11 @@ export type Answer = {
 export type Library = {documents: Document[]; corpusFingerprint: string; engine: 'Extractive answering'}
 export type AnswerState = {kind: 'idle'} | {kind: 'pending'; question: string} |
   {kind: 'error'; question: string; message: string} | {kind: 'complete'; answer: Answer}
-export const conversationLimit = 20
 export type Conversation = {version: 1; turns: Answer[]; selectedId: string | null; question: string}
 
 export function parseConversation(value: unknown): Conversation {
   if (isRecord(value) && value.version === 1) {
-    if (!Array.isArray(value.turns) || value.turns.length > conversationLimit ||
+    if (!Array.isArray(value.turns) ||
       typeof value.question !== 'string' || value.question.length > 400 ||
       !(value.selectedId === null || typeof value.selectedId === 'string')) throw new Error('Invalid saved conversation')
     const turns = value.turns.map(parseAnswer)

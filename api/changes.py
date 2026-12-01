@@ -22,6 +22,8 @@ KEY_FIELDS = ("project", "scenario", "basin", "event", "metric")
 
 class CompareRequest(BaseModel):
     packet: Literal["baseline", "partially_corrected"]
+    session: str = Field(default_factory=lambda: uuid4().hex, min_length=1, max_length=80)
+    previousRunId: str | None = None
 
 
 class Decision(BaseModel):
@@ -31,6 +33,11 @@ class Decision(BaseModel):
 
 def fact_key(row):
     return tuple(row[field] for field in KEY_FIELDS)
+
+
+def finding_key(finding):
+    row = finding["report"]
+    return json.dumps([row["anchor"], *fact_key(row), row["unit"], row["value"]], ensure_ascii=False)
 
 
 def index(rows):
@@ -115,6 +122,7 @@ def database():
     try:
         with connection:
             connection.execute("CREATE TABLE IF NOT EXISTS changes_runs (run_id TEXT PRIMARY KEY, record TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS changes_decisions (session TEXT NOT NULL, finding_key TEXT NOT NULL, history TEXT NOT NULL, PRIMARY KEY (session, finding_key))")
             yield connection
     finally:
         connection.close()
@@ -144,10 +152,28 @@ def inputs(packet: str):
 @router.post("/runs")
 def create_run(request: CompareRequest):
     documents = read_packet(request.packet)
-    run = {"id": uuid4().hex, "packet": request.packet, "synthetic": True,
+    run = {"id": uuid4().hex, "packet": request.packet, "session": request.session, "synthetic": True,
            "createdAt": timestamp(), "documents": documents, "history": [],
            **compare_inputs(documents)}
     with database() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if request.previousRunId:
+            previous = fetch_run(connection, request.previousRunId)
+            if previous.get("session", request.session) != request.session:
+                raise HTTPException(400, "The previous comparison belongs to another review session.")
+            for finding in previous["findings"]:
+                history = [entry for entry in previous["history"] if entry["findingId"] == finding["id"]]
+                if history:
+                    connection.execute("INSERT OR IGNORE INTO changes_decisions VALUES (?, ?, ?)",
+                                       (request.session, finding_key(finding), json.dumps(history)))
+        decisions = {key: json.loads(history) for key, history in connection.execute(
+            "SELECT finding_key, history FROM changes_decisions WHERE session = ?", (request.session,))}
+        for finding in run["findings"]:
+            history = decisions.get(finding_key(finding), [])
+            if history:
+                finding["state"] = history[-1]["to"]
+                run["history"].extend(history)
+        run["history"].sort(key=lambda entry: entry["timestamp"])
         connection.execute("INSERT INTO changes_runs VALUES (?, ?)", (run["id"], json.dumps(run)))
     return run
 
@@ -175,4 +201,7 @@ def decide(run_id: str, finding_id: str, decision: Decision):
                                "inputFingerprints": {role: doc["sha256"] for role, doc in run["documents"].items()}})
         finding["state"] = decision.state
         connection.execute("UPDATE changes_runs SET record = ? WHERE run_id = ?", (json.dumps(run), run_id))
+        history = [entry for entry in run["history"] if entry["findingId"] == finding_id]
+        connection.execute("INSERT OR REPLACE INTO changes_decisions VALUES (?, ?, ?)",
+                           (run.get("session", run_id), finding_key(finding), json.dumps(history)))
     return run
