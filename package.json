@@ -12,7 +12,6 @@
     "verify:all": "node scripts/verify-all.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.2.0",
     "@fontsource-variable/geist-mono": "^5.2.0",
     "@fontsource-variable/manrope": "^5.3.0",
     "lucide-react": "^0.468.0",
