@@ -1,4 +1,4 @@
-export type Packet = 'baseline' | 'corrected'
+export type Packet = 'baseline' | 'partially_corrected'
 export type Role = 'baseline' | 'revised' | 'report'
 export type Kind = 'stale' | 'different' | 'unchecked'
 export type Review = 'unreviewed' | 'follow-up' | 'dismissed'
@@ -11,7 +11,7 @@ type History = {runId:string; findingId:string; from:Review; to:Review; timestam
 export type Run = {id:string; packet:Packet; synthetic:true; createdAt:string; documents:Documents; changed:{before:Row; after:Row}[]; findings:Finding[]; references:Reference[]; history:History[]}
 
 export const roles:Role[] = ['baseline','revised','report']
-export const kindNames = {stale:'Stale passage',different:'Different from both revisions',unchecked:'Unable to check'}
+export const kindNames = {stale:'Still old',different:'Different from both revisions',unchecked:"Can't check"}
 export const reviewNames = {unreviewed:'Unreviewed','follow-up':'Flagged for follow-up',dismissed:'Dismissed'}
 const handoffGroups:{state:Review; label:string}[] = [
   {state:'unreviewed',label:'Awaiting review'},
@@ -19,13 +19,14 @@ const handoffGroups:{state:Review; label:string}[] = [
   {state:'dismissed',label:'Dismissed'},
 ]
 export function reviewHandoff(run:Run){
+  const readable=(row:Row|null)=>row ? Number(row.value).toLocaleString('en-US',{maximumFractionDigits:2})+' '+row.unit : 'the missing value'
   return handoffGroups.map(group=>({...group,items:run.findings.filter(finding=>finding.state===group.state).map(finding=>{
     const decision=run.history.filter(entry=>entry.findingId===finding.id).at(-1)
     const nextStep=finding.kind==='unchecked'
-      ? 'Obtain an unambiguous model source with compatible units for this reference, then compare again.'
+      ? 'Ask for the missing calculation result for this reference, then compare again.'
       : finding.kind==='stale'
-        ? 'Confirm the revised value with the report author and track the passage update outside this demo.'
-        : 'Reconcile the report value with the model author before updating the passage.'
+        ? `Change ${finding.report.anchor.replace('paragraph-','paragraph ')} in the report from ${readable(finding.report)} to ${readable(finding.after)}. Do this in Word, outside this demo, and ask the report author to confirm.`
+        : 'Ask the report author to reconcile this value with the calculation results outside this demo.'
     return {finding,decision,nextStep:finding.state==='dismissed'?'Retain the dismissal reason for the next reviewer. This decision does not resolve the finding.':nextStep}
   })}))
 }
@@ -40,22 +41,22 @@ export function handoffMarkdown(run:Run){
     return plain(document.title)+' · '+plain(document.revision)+' · '+(row?plain(row.anchor)+' · '+plain(row.value+' '+row.unit):'Source unavailable for this reference')
   }
   const lines=[
-    '# Revision review handoff',
+    '# Review pass-on — for the report author',
     '',
     'Synthetic demonstration · Cedar Creek Site Improvements · SYN-001',
     '',
     '- Comparison: '+run.id,
     '- Created: '+run.createdAt,
-    '- Example: '+(run.packet==='baseline'?'Baseline report':'Partially corrected report'),
+    '- Example: '+(run.packet==='baseline'?'Original report — 0 of 3 fixed':'Partly fixed report — 2 of 3 fixed'),
     '- Review decisions recorded: '+reviewed+' of '+run.findings.length,
-    '- Model changes: '+run.changed.length,
+    '- Changed calculation values: '+run.changed.length,
     '- Stale passages: '+run.references.filter(reference=>reference.kind==='stale').length,
     '- Different from both revisions: '+run.references.filter(reference=>reference.kind==='different').length,
     '- References matching revised values: '+current+' of '+run.references.length,
     '- Unable to check: '+unchecked.length+' of '+run.references.length,
     '',
     'Review decisions do not correct source documents or establish engineering approval or readiness to issue. Source documents are unchanged.',
-    'Coverage is limited to the prepared report mappings and the captured model revisions. This is not a check of the whole report.',
+    'Coverage is limited to the prepared report mappings and the captured calculation results. This is not a check of the whole report.',
     '',
   ]
   for(const group of groups){
@@ -65,8 +66,8 @@ export function handoffMarkdown(run:Run){
       lines.push('### '+plain(finding.id)+' · '+plain(finding.report.metric)+' · '+plain(finding.report.basin)+' · '+plain(finding.report.event),'',
         '- Classification: '+kindNames[finding.kind]+'. '+plain(finding.reason),
         '- Fact key: '+plain([finding.report.project,finding.report.scenario,finding.report.basin,finding.report.event,finding.report.metric,finding.report.unit].join(' · ')),
-        '- Baseline source: '+source('baseline',finding.before),
-        '- Revised source: '+source('revised',finding.after),
+        '- Baseline calculation results (v1) source: '+source('baseline',finding.before),
+        '- Revised calculation results (v2) source: '+source('revised',finding.after),
         '- Report source: '+source('report',finding.report),
         '- Report passage: '+plain(finding.report.text??'No passage text captured.'),
         '- Recorded decision: '+(decision?reviewNames[decision.to]+' at '+decision.timestamp:'No decision recorded.'),
@@ -77,7 +78,7 @@ export function handoffMarkdown(run:Run){
   lines.push('## Unresolved source coverage','')
   if(!unchecked.length)lines.push('Every prepared reference could be compared. This does not establish whole-report coverage.','')
   for(const reference of unchecked)lines.push('- '+plain(reference.id)+' · '+plain(reference.report.basin)+' · '+plain(reference.report.event)+' · '+plain(reference.report.metric)+': '+plain(reference.reason)+' Report value '+plain(reference.report.value+' '+reference.report.unit)+'. This remains unable to check regardless of its review decision.','')
-  lines.push('## Changed model values','')
+  lines.push('## Changed calculation values','')
   for(const change of run.changed)lines.push('- '+plain(change.before.basin+' · '+change.before.event+' · '+change.before.metric)+': '+source('baseline',change.before)+' → '+source('revised',change.after))
   lines.push('','## Recorded review history','')
   if(!run.history.length)lines.push('No review decisions recorded.')
@@ -85,7 +86,7 @@ export function handoffMarkdown(run:Run){
   lines.push('','## Captured input provenance','')
   for(const role of roles){
     const document=run.documents[role]
-    lines.push('- '+role+': '+plain(document.title)+' · '+plain(document.revision)+' · SHA-256 '+document.sha256)
+    lines.push('- '+(role==='baseline'?'Baseline calculation results (v1)':role==='revised'?'Revised calculation results (v2)':'Written report')+': '+plain(document.title)+' · '+plain(document.revision)+' · SHA-256 '+document.sha256)
   }
   lines.push('','The companion JSON evidence contains the captured inputs, exact classifications, source anchors, and fingerprinted decision history for this comparison.','')
   return lines.join('\n')
@@ -97,7 +98,7 @@ function arrayOf<T>(value:unknown, validate:(item:unknown)=>item is T):value is 
   return Array.isArray(value) && value.every(validate)
 }
 export function isPacket(value:unknown):value is Packet {
-  return value === 'baseline' || value === 'corrected'
+  return value === 'baseline' || value === 'partially_corrected'
 }
 function isReview(value:unknown):value is Review {
   return value === 'unreviewed' || value === 'follow-up' || value === 'dismissed'

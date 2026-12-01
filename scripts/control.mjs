@@ -19,7 +19,7 @@ const help = `Kapur browser control. Run commands from the repository root.
   node scripts/control.mjs open <demo>           overview | changes | knowledge | automation
   node scripts/control.mjs new-session           Fresh browser storage; retain server history and evidence
   node scripts/control.mjs reset <demo>          Use the demo's reset action
-  node scripts/control.mjs compare [packet]      baseline | corrected; return the real comparison response
+  node scripts/control.mjs compare [packet]      baseline | partially_corrected; return the real comparison response
   node scripts/control.mjs review-handoff        Download the current review handoff as Markdown
   node scripts/control.mjs ask "question"         Submit through the UI; return the real answer response
   node scripts/control.mjs automation [A|B]      Record the standard summary recipe, without approval
@@ -152,8 +152,11 @@ async function start() {
   async function reset(demo) {
     if (!['changes','knowledge','automation'].includes(demo)) throw new Error('Reset needs changes, knowledge, or automation.')
     await open(demo)
-    const button = page.getByRole('button', {name:'Reset demo', exact:true})
-    if (await button.count()) await button.click()
+    const button = page.getByRole('button', {name:/^Reset demo(?: and erase run history)?$/})
+    if (await button.count()) {
+      await button.click()
+      if (demo==='automation') await page.getByRole('region',{name:'Confirm reset'}).getByRole('button',{name:'Reset and clear run history'}).click()
+    }
     await settle()
   }
   async function actionResponse(path, action) {
@@ -198,17 +201,22 @@ async function start() {
       case 'wait-settle': await settle(); break
       case 'click': await page.getByRole(first, {name:second, exact:true}).click(); break
       case 'fill': await page.getByLabel(first, {exact:true}).fill(second); break
-      case 'select': await page.getByRole('combobox', {name:first, exact:true}).selectOption(second); break
+      case 'select':
+        if (first === 'Input export') {
+          if (!['A','B'].includes(second)) throw new Error('Use export A or B.')
+          await page.getByRole('combobox', {name:first, exact:true}).click()
+          await page.getByRole('option',{name:`Export ${second} · prepared input`,exact:true}).click()
+        } else await page.getByRole('combobox', {name:first, exact:true}).selectOption(second)
+        break
       case 'press': await page.keyboard.press(first); break
       case 'download': return downloadFrom(first, second)
-      case 'review-handoff': return downloadFrom('button', 'Download review handoff')
+      case 'review-handoff': return downloadFrom('button', 'Download pass-on (Markdown)')
       case 'compare': {
         const packet = first ?? 'baseline'
-        if (!['baseline','corrected'].includes(packet)) throw new Error('Use baseline or corrected.')
+        if (!['baseline','partially_corrected'].includes(packet)) throw new Error('Use baseline or partially_corrected.')
         await open('changes')
-        await page.getByLabel('Example', {exact:true}).selectOption(packet)
-        await settle()
-        return actionResponse('/api/changes/runs', () => button('Compare revisions').click())
+        await page.getByRole('combobox',{name:'Example'}).click()
+        return actionResponse('/api/changes/runs', () => page.getByRole('option',{name:packet==='baseline'?'Original report — 0 of 3 fixed':'Partly fixed report — 2 of 3 fixed'}).click())
       }
       case 'ask':
         if (!first?.trim()) throw new Error('Supply a question as one quoted argument.')
@@ -221,20 +229,24 @@ async function start() {
         await reset('automation')
         await button('Record table steps').click()
         await button('Add filter').click()
-        await page.getByRole('combobox', {name:'Filter column', exact:true}).selectOption('storm_event')
+        await page.getByRole('combobox', {name:'Filter column', exact:true}).click()
+        await page.getByRole('option',{name:'Storm event',exact:true}).click()
         await button('Add filter').click()
         await button('Keep selected columns').click()
         await button('Sort Basin ascending').click()
         await button('Finish recording').click()
-        await page.getByLabel('Replay input sample', {exact:true}).selectOption(sample)
-        await expect(button('Approve this run')).toBeEnabled()
+        await page.getByRole('combobox',{name:'Input export',exact:true}).click()
+        await page.getByRole('option',{name:`Export ${sample} · prepared input`,exact:true}).click()
+        await expect(button('Approve this run')).toBeDisabled()
         await expect(button('Run automation')).toBeDisabled()
         await settle()
         return {input:sample, approved:false, python:await page.getByLabel('Generated Python', {exact:true}).innerText()}
       }
       case 'automation-approve':
+        await page.getByRole('textbox', {name:'Approver name or initials'}).fill('Demo operator · reviewer')
         await expect(button('Approve this run')).toBeEnabled()
-        return actionResponse('/api/automation/approve', () => button('Approve this run').click())
+        await button('Approve this run').click()
+        return actionResponse('/api/automation/approve', () => page.getByRole('region',{name:'Confirm run approval'}).getByRole('button',{name:'Confirm approval'}).click())
       case 'automation-save': {
         const name = first?.trim().replace(/\s+/g, ' ')
         if (!name || name.length > 80) throw new Error('Supply a recipe name of 1–80 characters as one quoted argument.')
@@ -248,9 +260,10 @@ async function start() {
       case 'automation-load':
         if (!first?.trim()) throw new Error('Supply a saved recipe name as one quoted argument.')
         await open('automation')
-        await page.getByRole('combobox', {name:'Saved recipe', exact:true}).selectOption({label:first})
+        await page.getByRole('combobox', {name:'Saved recipe', exact:true}).click()
+        await page.getByRole('option',{name:first,exact:true}).click()
         await button('Load recipe').click()
-        await expect(button('Approve this run')).toBeEnabled()
+        await expect(button('Approve this run')).toBeDisabled()
         await expect(button('Run automation')).toBeDisabled()
         return {name:first, approved:false, python:await page.getByLabel('Generated Python', {exact:true}).innerText()}
       case 'automation-run': {

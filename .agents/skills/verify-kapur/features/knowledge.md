@@ -15,7 +15,9 @@ Open **Find project guidance** from the workspace navigation. Type a question or
 
 ## Driving it with Playwright
 
-Run `npm run verify -- verification/knowledge.spec.ts` to drive Knowledge alone. Use separate ports and an explicit output directory when running alongside other workers, as described in the main skill. Nine tests cover the following acceptance targets:
+Run `npm run verify -- verification/knowledge.spec.ts` to drive Knowledge alone. Use separate ports and an explicit output directory when running alongside other workers, as described in the main skill. Eleven tests cover the following acceptance targets:
+
+The added journeys ask a two-part question answered by D8 and D9, a partly answerable question with an explicit unsupported clause, and a superseded-only question. They also run the three visible proof questions, inspect a citation, download the answer, and check that all ten original evaluation questions are offered in the UI.
 
 | Criteria | Verification |
 | --- | --- |

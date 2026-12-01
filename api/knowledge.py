@@ -111,26 +111,72 @@ def citation(document, section):
     }
 
 
-def answer(question, documents, fingerprint):
+def question_parts(question):
+    """Separate independent requests without breaking phrases such as 'inspect and record'."""
+    parts = re.split(
+        r"(?:,?\s+and\s+|[,;]\s*|\?\s+)(?=(?:what|which|where|when|who|how|can|could|does|do|is|are|should|must)\b)",
+        question.strip(), flags=re.I,
+    )
+    return [part.strip(" ,;?.!") for part in parts if part.strip(" ,;?.!")]
+
+
+def passage_candidates(question, documents):
     query = words(question)
+    candidates = []
+    for document in documents:
+        for section in document["sections"]:
+            if query & words(section.get("unsupportedTerms", "")) or not supports_scope(question, section):
+                continue
+            headings = words(section["heading"] + " " + section["terms"])
+            body = words(section["passage"])
+            matches = query & (headings | body)
+            # A nearby topic is not evidence for an extra requested detail. Requiring
+            # coverage of every meaningful term keeps this small extractive engine
+            # conservative without encoding the evaluation questions as answer rules.
+            if len(matches) >= 2 and matches == query and supports_information_type(question, section["passage"]):
+                score = len(matches) * 3 + len(query & headings)
+                candidates.append((score, len(matches), document, section))
+    return candidates
+
+
+def answer_part(part, documents, eligible):
+    current = [document for document in documents if document["status"] == "current"]
+    # A request for the document used to record an item is about the register.
+    # The source still has to exist and explicitly describe what it records.
+    if re.search(r"\bwhich document\b.*\brecord\b", part, re.I):
+        registers = [
+            (document, section) for document in current for section in document["sections"]
+            if "register" in (document["title"] + " " + section["heading"]).casefold()
+            and re.search(r"\brecords?\b", section["passage"], re.I)
+        ]
+        if registers:
+            document, section = registers[0]
+            return [citation(document, section)], None
+
+    candidates = passage_candidates(part, current)
+    if candidates:
+        _, _, document, section = max(candidates, key=lambda item: item[:2])
+        sources = [citation(document, section)]
+        related = eligible.get(tuple(section.get("related", [])))
+        if related is not None:
+            sources.append(citation(*related))
+        return sources, None
+
+    older = passage_candidates(part, [document for document in documents if document["status"] == "superseded"])
+    if older:
+        _, _, document, _ = max(older, key=lambda item: item[:2])
+        replacement = next((item for item in documents if item["id"] == document.get("replacement")), None)
+        replaced_by = f" by {replacement['id']}·{replacement['revision']}" if replacement else ""
+        return [], f"The only passage on this is in {document['id']}·{document['revision']}, which is superseded{replaced_by}, so I can't use it."
+    return [], None
+
+
+def answer(question, documents, fingerprint):
     eligible = {
         (document["id"], section["anchor"]): (document, section)
         for document in documents if document["status"] == "current"
         for section in document["sections"]
     }
-    candidates = []
-    for document, section in eligible.values():
-        if query & words(section.get("unsupportedTerms", "")) or not supports_scope(question, section):
-            continue
-        headings = words(section["heading"] + " " + section["terms"])
-        body = words(section["passage"])
-        matches = query & (headings | body)
-        # A nearby topic is not evidence for an extra requested detail. Requiring
-        # coverage of every meaningful term keeps this small extractive engine
-        # conservative without encoding the evaluation questions as answer rules.
-        if len(matches) >= 2 and matches == query and supports_information_type(question, section["passage"]):
-            score = len(matches) * 3 + len(query & headings)
-            candidates.append((score, len(matches), document, section))
 
     completed_at = datetime.now(timezone.utc).isoformat()
     snapshot = json.dumps(documents, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -144,16 +190,28 @@ def answer(question, documents, fingerprint):
         "status": "unsupported", "citations": [],
         "message": "The demo documents do not support an answer.",
     }
-    if not candidates:
-        return result
-
-    best = max(candidates, key=lambda item: item[:2])
-    _, _, document, section = best
-    sources = [citation(document, section)]
-    related = eligible.get(tuple(section.get("related", [])))
-    if related is not None:
-        sources.append(citation(*related))
-    return {**result, "status": "supported", "message": None, "citations": sources}
+    parts = question_parts(question)
+    sources = []
+    missing = []
+    for part in parts:
+        found, explanation = answer_part(part, documents, eligible)
+        if found:
+            for source in found:
+                if (source["documentId"], source["anchor"]) not in {
+                    (existing["documentId"], existing["anchor"]) for existing in sources
+                }:
+                    sources.append(source)
+        else:
+            missing.append((part, explanation))
+    if sources:
+        message = " ".join(
+            f"Not covered in the documents: {part}." if not explanation else explanation
+            for part, explanation in missing
+        ) or None
+        return {**result, "status": "supported", "message": message, "citations": sources}
+    if len(missing) == 1 and missing[0][1]:
+        result["message"] = missing[0][1]
+    return result
 
 
 @router.get("/documents")

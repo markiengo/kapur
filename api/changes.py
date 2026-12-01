@@ -16,12 +16,12 @@ from pydantic import BaseModel, Field
 router = APIRouter(prefix="/api/changes")
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures" / "changes"
-PACKETS = {"baseline": "report", "corrected": "corrected"}
+PACKETS = {"baseline": "report", "partially_corrected": "corrected"}
 KEY_FIELDS = ("project", "scenario", "basin", "event", "metric")
 
 
 class CompareRequest(BaseModel):
-    packet: Literal["baseline", "corrected"]
+    packet: Literal["baseline", "partially_corrected"]
 
 
 class Decision(BaseModel):
@@ -72,18 +72,18 @@ def compare_inputs(documents):
         if len(before) > 1 or len(after) > 1:
             reason = "More than one source row has this fact key."
         elif not before or not after:
-            reason = "This fact is missing from one or both model revisions."
+            reason = "This fact is missing from one or both calculation result sets."
         else:
             values, reason = compare_numbers([before[0], after[0], row])
             if values is not None:
                 old, new, actual = values
                 if actual == new:
                     kind = "current"
-                    reason = "The report matches the revised model value."
+                    reason = "The report matches the revised calculation value."
                 else:
                     kind = "stale" if actual == old else "different"
                     reason = ("The report still cites the baseline value." if kind == "stale"
-                              else "The report value matches neither model revision.")
+                              else "The report value matches neither calculation revision.")
         references.append({"id": row["anchor"], "kind": kind, "reason": reason,
                          "report": row, "before": before[0] if len(before) == 1 else None,
                          "after": after[0] if len(after) == 1 else None})
@@ -125,6 +125,8 @@ def fetch_run(connection, run_id):
     if row is None:
         raise HTTPException(404, "Comparison run not found.")
     run = json.loads(row[0])
+    if run.get("packet") == "corrected":
+        run["packet"] = "partially_corrected"
     if "references" not in run:
         run["references"] = compare_inputs(run["documents"])["references"]
     return run

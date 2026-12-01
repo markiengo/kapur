@@ -4,17 +4,17 @@ See [shared requirements](README.md) and the [Automation verification guide](../
 
 ## User promise
 
-"Show the app how you prepare this summary once, inspect the automation, then replay it on another compatible export."
+"Show the app how you prepare this summary once, inspect the automation, then run it on another compatible export."
 
 ## Workflow
 
-1. Open **Automation** with synthetic **Export A** loaded in the table workspace.
-2. Select **Record table steps**. This captures actions inside this demo, not desktop activity.
+1. Open **Automation** with synthetic **Export A** loaded. The bundled **10-year proposed runoff summary** already has the four correct steps and a two-row preview.
+2. Select **Record table steps** to start from the six source rows, or select the enabled **Add filter** shortcut to start a fresh recording with `scenario = proposed`. Recording captures table actions inside this demo, not desktop activity.
 3. Filter `scenario` to `proposed`, filter `storm_event` to `10-year`, keep `basin_id`, `peak_outflow_cfs`, and `storage_volume_ft3`, then sort by `basin_id` ascending.
 4. Name the recipe **10-year proposed runoff summary**, then select **Finish recording**.
 5. Inspect the ordered steps, versioned JSON recipe, and readable generated Python. Select **Save recipe** to keep the steps in **Your recipe library**.
-6. Choose the recipe in **Saved recipe** and select **Load recipe**. Select **Export B** as the replay input. Inspect the selected input and regenerated Python.
-7. Select **Approve this run**, then **Run automation**. The local runner executes the generated Python against the selected input.
+6. Choose the recipe in **Saved recipe** and select **Load recipe**. Select **Export B** as the **Input export**. Inspect the selected input and regenerated Python.
+7. Enter the approver name or initials to enable **Approve this run**. Select it, review the in-page confirmation, then select **Confirm approval** and **Run automation**. The local runner executes the generated Python against the selected input.
 8. Inspect the actual output and execution log. Download the summary CSV, recipe, Python, and run receipt. Reset when finished.
 
 **End state:** an approved repeatable transformation has executed on a new input, creating a new output artifact with a traceable execution record. Original files remain unchanged.
@@ -24,7 +24,7 @@ See [shared requirements](README.md) and the [Automation verification guide](../
 - Table workspace with a bounded set of recordable operations: equality filters, column selection, and ascending sort.
 - Ordered recorded steps and a live preview of the demonstrated transformation.
 - Versioned JSON recipe and downloadable, read-only Python generated from supported operations.
-- Input selection for replay without recording the task again.
+- Input selection for another run without recording the task again.
 - A named recipe library in browser storage, independent of the current draft and execution history.
 - Explicit approval bound to the exact recipe, generated code, and input content.
 - Real local Python execution, input validation, visible running/failure/success states, and output artifacts.
@@ -61,7 +61,7 @@ B-01,3.6,10800
 B-02,2.2,7500
 ```
 
-Export A's B-01 values agree with the relevant v2 facts in Changes. Export B is a separate replay example, not an implicit update to another demo. All numbers are invented fixtures.
+Export A's B-01 values agree with the relevant v2 facts in Changes. Export B is a separate run example, not an implicit update to another demo. All numbers are invented fixtures.
 
 CSV downloads use explicit synthetic names, such as `SYN-001_synthetic_runoff_summary_export-B.csv`. The accompanying run receipt identifies the same filename and synthetic provenance. Recipe JSON, generated Python, and receipts include synthetic provenance in their content without changing the CSV column schema.
 
@@ -81,7 +81,7 @@ The library holds up to 12 named recipes in this browser. Each record contains a
 
 **Load recipe** restores the saved name and ordered steps into review. It preserves the selected export, regenerates Python through the local API, clears the active output selection, and always clears approval. Previous runs remain available in **Run**. Loading the same recipe again also requires fresh approval.
 
-Reload restores the last draft, input choice, selected historical run, and recipe library. It never restores approval. **Reset demo** starts a fresh draft and run session on Export A while preserving named recipes. Library contents are local to the browser and do not sync between devices. Download recipe JSON to keep an independent copy.
+Reload restores the last draft, input choice, selected historical run, and recipe library. It never restores approval. **Reset demo and erase run history** opens an in-page warning before starting a fresh run session on Export A. Confirming hides the previous session's runs from this page and restores the bundled four-step example while preserving named recipes and previously downloaded files. New approvals require an **Approver name or initials** field and an in-page confirmation with explicit cancel and confirm buttons. The entered approver is recorded with the one-time approval and in the run receipt. No native browser approval dialog is used. Library contents are local to the browser and do not sync between devices. Download recipe JSON to keep an independent copy.
 
 Malformed JSON, unsupported versions, invalid operations, duplicate columns, operations on removed columns, and approval fields cannot become loaded recipes. Valid entries in a partially damaged library remain available. Oversized libraries are rejected; excess entries are ignored after the first 12. A recovery notice explains the condition. A failed storage write reports the failure and leaves the current draft available for download.
 
@@ -89,7 +89,7 @@ Malformed JSON, unsupported versions, invalid operations, duplicate columns, ope
 
 | ID | Given / when | Pass condition |
 | --- | --- | --- |
-| TA-01 | Open Automation with Export A. | The table contains the exact six rows above, visible column names/units, and a synthetic-data label. |
+| TA-01 | Open Automation with Export A. | The bundled four-step recipe previews the exact two-row summary; the six source rows remain available through **View source rows**, with visible column names/units and a synthetic-data label. |
 | TA-02 | Record the two filters, column selection, and sort. | The ordered step list records all four operations and the preview becomes the exact two-row A result. Different recorded choices produce the corresponding different recipe. |
 | TA-03 | Finish recording and inspect JSON and Python. | Both encode the demonstrated operations, selected columns, and ordering. The Python is readable and downloadable, with no hidden hydraulic calculations. |
 | TA-04 | Select Export B with the saved recipe. | The recipe is unchanged, the selected input visibly changes, and a fresh approval is required without repeating the demonstration. |
@@ -107,7 +107,7 @@ Malformed JSON, unsupported versions, invalid operations, duplicate columns, ope
 
 ## Evidence
 
-Keep the recorded recipe, generated Python, both inputs and literal expected outputs, actual output CSVs, approval rejection cases, receipts, and browser evidence from recording through approval and replay. Include a proof that a recipe loaded from the library executed on Export B. The shared UI criteria also apply.
+Keep the recorded recipe, generated Python, both inputs and literal expected outputs, actual output CSVs, approval rejection cases, receipts, and browser evidence from recording through approval and running. Include a proof that a recipe loaded from the library executed on Export B. The shared UI criteria also apply.
 
 ## Excluded from this build
 

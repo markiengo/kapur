@@ -26,6 +26,7 @@ class AutomationFailureChecks(unittest.TestCase):
 
     def approve(self, candidate, session):
         payload = automation.ApprovalRequest(**candidate.model_dump(), session=session,
+                                             approved_by="Demo reviewer",
                                              fingerprints=automation.preview(candidate)["fingerprints"])
         grant = automation.approve(payload)
         return automation.RunRequest(**payload.model_dump(), approval=grant["id"])
@@ -84,7 +85,7 @@ class AutomationFailureChecks(unittest.TestCase):
             session = uuid4()
             request = self.approve(candidate, session)
             changed = candidate.model_copy(update={"recipe": candidate.recipe.model_copy(update={"name": "Renamed recipe"})})
-            changed_payload = automation.RunRequest(**changed.model_dump(), session=session, approval=request.approval,
+            changed_payload = automation.RunRequest(**changed.model_dump(), session=session, approved_by=request.approved_by, approval=request.approval,
                 fingerprints=automation.preview(changed)["fingerprints"])
             source = automation.getsource(automation.transform)
             with patch.object(automation.subprocess, "run") as process:
@@ -133,7 +134,7 @@ class AutomationFailureChecks(unittest.TestCase):
             second_data["recipe"]["name"] = "100-year proposed runoff summary"
             second_data["recipe"]["steps"][1]["value"] = "100-year"
             second = automation.Candidate.model_validate(second_data)
-            stale = automation.RunRequest(**second.model_dump(), session=session, approval=first_request.approval,
+            stale = automation.RunRequest(**second.model_dump(), session=session, approved_by=first_request.approved_by, approval=first_request.approval,
                                          fingerprints=automation.preview(second)["fingerprints"])
             with patch.object(automation.subprocess, "run") as process:
                 with self.assertRaises(HTTPException) as rejected:
@@ -178,6 +179,7 @@ class AutomationFailureChecks(unittest.TestCase):
         session = uuid4()
         approved_payload = automation.ApprovalRequest(
             **candidate.model_dump(), session=session,
+            approved_by="Demo reviewer",
             fingerprints=automation.preview(candidate)["fingerprints"],
         )
         with tempfile.TemporaryDirectory() as temp:

@@ -107,3 +107,22 @@
   .knowledge-flow .knowledge-categories { gap: 3px; }
   .knowledge-categories button { padding: 7px 8px; font-size: 11px; }
 }
+.knowledge-flow .knowledge-plain-mode{font-size:11px;color:#42614d;margin-top:8px}
+.knowledge-proof{margin-top:18px;padding:15px 16px;border:1px solid #b9d4c2;border-radius:14px;background:#f2faf4}
+.knowledge-proof h3{margin:0 0 9px;font-size:12px;font-weight:750;color:#2d5b3e}
+.knowledge-proof ol{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.knowledge-proof li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:9px;align-items:baseline;font-size:11px}
+.knowledge-proof li>span{color:#5b7764;font-weight:700}
+.knowledge-proof button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:#315f43;text-decoration:underline;text-underline-offset:2px;cursor:pointer;line-height:1.5}
+.knowledge-proof button:hover{color:#173b29}
+.knowledge-glossary{margin-top:11px;font-size:11px;color:#41604d}
+.knowledge-glossary summary{cursor:pointer;font-weight:650}
+.knowledge-glossary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 0}
+.knowledge-glossary dl>div{padding:9px 10px;background:#f4f8f4;border-radius:9px}
+.knowledge-glossary dt{font-weight:750}.knowledge-glossary dd{margin:3px 0 0;line-height:1.55}
+.knowledge-history ol{max-height:300px}
+.knowledge-history button strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;display:block}
+.knowledge-old-title{text-decoration:line-through;text-decoration-color:#a0785c;text-decoration-thickness:1px;color:#877a7f}
+.knowledge-flow .knowledge-download-status{margin:10px 0 0;padding:8px 11px;background:#e5f2e8;color:#2c6744;border-radius:9px;font-size:12px;font-weight:650}
+.knowledge-flow .knowledge-partial{margin:15px 0 0;background:#f7eedc;color:#6a4d25;line-height:1.6;font-size:13px}
+@media(max-width:620px){.knowledge-proof li{grid-template-columns:1fr;gap:1px}.knowledge-glossary dl{grid-template-columns:1fr}}

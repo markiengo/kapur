@@ -66,6 +66,7 @@ class Fingerprints(StrictModel):
 
 class ApprovalRequest(Candidate):
     session: UUID
+    approved_by: Annotated[str, StringConstraints(min_length=1, max_length=80)]
     fingerprints: Fingerprints
 
 
@@ -84,9 +85,12 @@ def database():
     with closing(sqlite3.connect(data_dir / "automation.sqlite3", timeout=10)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("""CREATE TABLE IF NOT EXISTS approvals (
-            id TEXT PRIMARY KEY, session TEXT NOT NULL, approved_at TEXT NOT NULL,
+            id TEXT PRIMARY KEY, session TEXT NOT NULL, approved_at TEXT NOT NULL, approved_by TEXT NOT NULL DEFAULT '',
             fingerprints TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
         )""")
+        approval_columns = {row["name"] for row in db.execute("PRAGMA table_info(approvals)")}
+        if "approved_by" not in approval_columns:
+            db.execute("ALTER TABLE approvals ADD COLUMN approved_by TEXT NOT NULL DEFAULT ''")
         db.execute("""CREATE TABLE IF NOT EXISTS runs (
             id TEXT PRIMARY KEY, session TEXT NOT NULL, receipt TEXT NOT NULL
         )""")
@@ -190,10 +194,11 @@ def approve(request: ApprovalRequest):
         raise HTTPException(409, "The input or recipe changed. Review the current preview before approving.")
     approval_id = str(uuid4())
     timestamp = now()
+    approved_by = " ".join(request.approved_by.split())
     with database() as (db, _):
-        db.execute("INSERT INTO approvals (id, session, approved_at, fingerprints) VALUES (?,?,?,?)",
-                   (approval_id, str(request.session), timestamp, json.dumps(fingerprints, sort_keys=True)))
-    return {"id": approval_id, "timestamp": timestamp}
+        db.execute("INSERT INTO approvals (id, session, approved_at, approved_by, fingerprints) VALUES (?,?,?,?,?)",
+                   (approval_id, str(request.session), timestamp, approved_by, json.dumps(fingerprints, sort_keys=True)))
+    return {"id": approval_id, "timestamp": timestamp, "by": approved_by}
 
 
 def save_receipt(receipt, session):
@@ -213,7 +218,7 @@ def run(request: RunRequest):
     with database() as (db, data_dir):
         record = db.execute(
             """UPDATE approvals SET used=1
-               WHERE id=? AND session=? AND used=0 AND fingerprints=? RETURNING approved_at""",
+               WHERE id=? AND session=? AND used=0 AND fingerprints=? RETURNING approved_at, approved_by""",
             (str(request.approval), session, json.dumps(fingerprints, sort_keys=True)),
         ).fetchone()
         if record is None:
@@ -221,7 +226,7 @@ def run(request: RunRequest):
         receipt = {
             "id": run_id, "provenance": "Synthetic demonstration", "project": "SYN-001", "state": "Running",
             "recipe": recipe, "input": f"Export {request.export}", "fingerprints": fingerprints,
-            "approval": {"id": str(request.approval), "at": record["approved_at"]},
+            "approval": {"id": str(request.approval), "at": record["approved_at"], "by": record["approved_by"]},
             "started_at": now(), "input_rows": len(rows), "output_rows": None,
             "exit_code": None, "stdout": "", "stderr": "", "artifacts": [],
             "input_file": f"export-{request.export}.csv",

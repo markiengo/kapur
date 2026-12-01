@@ -111,3 +111,9 @@ Keep the corpus version/fingerprints, per-question evaluation results, source ci
 Arbitrary uploads, OCR, SharePoint/Copilot integration, fine-tuning, internal Kapur documents, legal conclusions, document editing, conversational inference, access-control management, and historical-policy question answering. Conversation storage is local to the browser tab and is not a shared project record.
 
 This build uses extractive answering from current document passages. The shared specification describes how live model synthesis could be introduced later.
+
+## Product 2 refinement — December 1, 2026
+
+Independent question clauses are checked against the current document library one at a time. A two-part question can cite separate passages, while an unsupported part is named beside the supported quote. A question with no supported part remains a refusal; a fact found only in a superseded passage is identified as such without citing it as current authority. The prepared library and passage text were not changed.
+
+The question field starts empty, the three proof questions are visible in the workflow, and every Q01–Q10 question is available in the existing suggestion categories. The original nine suggestions contained only Q03, Q06, Q09, and Q10; six evaluation questions were missing, rather than one. Download confirmation, saved-question wrapping, plain-language glossary text, and a struck-through superseded title make the source and result states easier to read.

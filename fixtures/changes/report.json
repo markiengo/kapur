@@ -32,9 +32,9 @@
       "event": "100-year",
       "metric": "Storage volume",
       "unit": "ft³",
-      "value": "13500",
+      "value": "12000",
       "anchor": "paragraph-3",
-      "text": "The 100-year event for basin B-01 has a storage volume of 13500 ft³ in the proposed scenario."
+      "text": "The 100-year event for basin B-01 has a storage volume of 12,000 ft³ in the proposed scenario."
     },
     {
       "project": "SYN-001",

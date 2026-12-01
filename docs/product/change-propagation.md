@@ -1,82 +1,27 @@
-# Demo 1: Changes
+# Product 1: Review revisions
 
-See [shared requirements](README.md) and the [Changes verification guide](../../.agents/skills/verify-kapur/features/changes.md).
+December 1, 2026. This is a local pre-submission comparator for the fictional Cedar Creek Site Improvements project, SYN-001. The prepared JSON extracts represent engineering calculation results; they are not an AI model or a live HydroCAD import. The app checks five mapped report facts deterministically, flags mismatches, and leaves all report edits and sign-off to people outside the demo. It does not inspect drawing sets, write report text, or establish readiness to issue.
 
-## User promise
+## Design decision
 
-"Show me what changed in a model revision and which report passages may still contain old values."
+The main Compare screen shows one aligned table with Baseline calculation results (v1), Revised calculation results (v2), and Report R2. Each fact remains visible, including the numerically unchanged 1.10 / 1.1 cfs row and the B-02 row without a calculation source. Changed values show the old and new numbers and the delta. Every report value has a labeled verdict and opens its exact paragraph in the source viewer. The comparison runs on initial load; Recompute comparison creates a fresh run ID and timestamp and focuses the table.
 
-## Workflow
+The default is **Partly fixed report — 2 of 3 fixed**. The selector also offers **Original report — 0 of 3 fixed**. Finding type, review state, and example use themed keyboard-accessible listboxes. Findings retain the three source boxes, passage quotation, reviewer note, and Flag / Dismiss decisions. A What to do line gives the report author a specific action in Word. A review decision does not edit the report.
 
-1. Open **Changes** with the example project loaded. Inspect **Baseline v1**, **Revised v2**, and **Narrative report**.
-2. Select **Compare revisions**. The app compares the actual structured inputs and checks the report's mapped references.
-3. See the changed model rows and a review queue containing affected passages and references that cannot be checked.
-4. Select a finding. The detail view shows the baseline row, revised row, and exact report passage together, with identities, units, and source links.
-5. Add an optional follow-up note and select **Flag for follow-up**, or enter a reason and select **Dismiss**. Both actions update the review record only.
-6. Read **Review handoff**. Its groups show findings awaiting review, flagged for follow-up, and dismissed, with exact values, report locations, recorded notes, and next steps. Select a source location to inspect the passage or **Review** / **Revisit** to return to its finding.
-7. Select **Download review handoff** for Markdown or **Download evidence** for the full JSON record. Load the **Partially corrected report** example to demonstrate recomputation, or reset.
+**Review pass-on — for the report author** groups awaiting, flagged, and dismissed findings and keeps unresolved source coverage visible. Markdown and JSON downloads contain source locations, decisions, notes, history, and input fingerprints. Each download confirms its filename in the app. The JSON packet identifier is `partially_corrected` for the default example.
 
-**End state:** the reviewer has a readable handoff with actionable issues, recorded decisions, and explicit coverage limits. Original source documents are unchanged. Completing the decision queue does not establish readiness to issue.
+## Fixture truth
 
-## Required features
+| Fact | v1 | v2 | Partly fixed report R2 | Original report R1 |
+| --- | ---: | ---: | ---: | ---: |
+| B-01 10-year peak outflow | 3.2 cfs | 3.8 cfs | 3.8 cfs | 3.2 cfs |
+| B-01 100-year peak water level | 812.4 ft | 812.7 ft | 812.4 ft | 812.4 ft |
+| B-01 100-year storage volume | 12,000 ft³ | 13,500 ft³ | 13,500 ft³ | 12,000 ft³ |
+| B-01 2-year peak outflow | 1.10 cfs | 1.1 cfs | 1.1 cfs | 1.1 cfs |
+| B-02 10-year peak outflow | absent | absent | 2.4 cfs | 2.4 cfs |
 
-- Input previews with explicit document roles, versions, and synthetic labels.
-- Deterministic numeric comparison by project, scenario, basin, event, metric, and unit.
-- Separate changed-value list and affected-passage queue. Findings distinguish stale references, mismatches, and references that cannot be checked.
-- Exact source-row and paragraph anchors, with highlighted content in a source viewer.
-- Queue filters for finding type and review state. Review states are **Unreviewed**, **Flagged for follow-up**, and **Dismissed**.
-- Timestamped review history with optional follow-up notes and required dismissal reasons.
-- A handoff grouped by review state, Markdown handoff export, JSON evidence export, and a controlled input variation.
+The two reports differ in paragraphs 1 and 3 only. Comparison uses normalized decimal equality within matching units and an exact fact key: project, scenario, basin, event, and metric. The default produces 3 changed calculation values, 1 stale passage, 1 unable-to-check reference, and 3 of 5 references matching v2. The original produces **3 stale passages and 1 of 5 matching references**, with 0 of 3 changed values fixed. The request's stated 2 stale / 2 of 5 original totals conflict with its required paragraph values; those totals described the storage-value bug and must not be hard-coded.
 
-## Handoff contract
+## Verification
 
-The handoff is derived from the saved comparison and its decision history. It has no separate editable copy that could drift from the findings. Follow-up notes use the same persisted reason field as dismissal reasons, with a 500-character limit. Saving another decision adds a history entry. The handoff shows its latest note alongside the complete recorded chronology in the download.
-
-The Markdown download identifies the run, creation time, example, exact counts, source titles and revisions, row and paragraph anchors, values and units, classification reasons, review transitions, and input SHA-256 fingerprints. It includes all changed model values and a separate unresolved-coverage section. The B-02 reference stays in that section even when dismissed. Human next steps are guidance; the app does not edit source passages or certify a resolution.
-
-Downloading the same saved comparison after reload produces the same Markdown. Reset clears the current selection without altering downloaded files or source bytes. A new comparison starts with no inherited decisions or notes. The companion JSON retains the complete captured inputs and fingerprinted review history.
-
-## Fixture contract
-
-Project SYN-001 is fictional Cedar Creek Site Improvements. The compared model extracts contain the **proposed** scenario for basin B-01. The narrative has five mapped references. A reference explicitly identifies its fact key and paragraph anchor. This mapping is visible prototype scaffolding, not a claim that arbitrary document relationships are discovered automatically.
-
-| Fact | v1 | v2 | Narrative | Expected result |
-| --- | ---: | ---: | ---: | --- |
-| B-01, 10-year, peak outflow | 3.2 cfs | 3.8 cfs | 3.2 cfs | Model change; stale passage |
-| B-01, 100-year, peak water level | 812.4 ft | 812.7 ft | 812.4 ft | Model change; stale passage |
-| B-01, 100-year, storage volume | 12000 ft3 | 13500 ft3 | 13500 ft3 | Model change; narrative already current |
-| B-01, 2-year, peak outflow | 1.1 cfs | 1.1 cfs | 1.1 cfs | Unchanged; no finding |
-| B-02, 10-year, peak outflow | Absent | Absent | 2.4 cfs | Unable to check against the loaded source packet |
-
-Expected baseline totals: **3 model changes, 2 stale passages, 1 unable-to-check reference**. The review queue has three findings. The B-02 reference cannot be verified from this packet, even though a different demo may contain a wider export.
-
-Comparison uses normalized decimal equality within identical units. `3.2` equals `3.20`. There is no assumed engineering tolerance or automatic unit conversion. A report value equal to v1 but different from v2 is stale. A value matching v2 is current. A comparable value matching neither revision is labeled **Different from both revisions**, rather than guessed to be stale. A missing or ambiguous source is **Unable to check**.
-
-The **Partially corrected report** variation changes only the first narrative reference to `3.8 cfs`. It produces 3 model changes, 1 stale passage, and 1 unable-to-check reference. Loading a variation selects a separate fixture; review actions never rewrite a fixture.
-
-## Acceptance criteria
-
-| ID | Given / when | Pass condition |
-| --- | --- | --- |
-| CP-01 | Open the fresh demo. | All three input roles, versions, and synthetic status are visible before comparison. Source content can be inspected. |
-| CP-02 | Compare the baseline fixture. | The exact rows and passages above produce 3 model changes, 2 stale flags, and 1 unable-to-check finding. Unchanged and already-current references do not produce stale flags. |
-| CP-03 | Compare equal normalized decimals or coincident numbers belonging to different fact keys. | Decimal formatting does not create a change. Different keys never match solely because their numbers coincide. |
-| CP-04 | Check a narrative value equal to v2, equal only to v1, or equal to neither. | The three cases are respectively current, stale, and different from both revisions. The UI exposes the evidence for each classification. |
-| CP-05 | Supply a missing source key, duplicate ambiguous key, invalid numeric value, or incompatible unit. | The affected reference is unable to check with a specific reason. It is never counted as correct or as a proven numeric conflict. |
-| CP-06 | Open each source link from a finding. | The actual source document, revision, and exact row or paragraph appear highlighted. Returning preserves the selected finding and queue position. |
-| CP-07 | Compare the partially corrected report variation. | Stale flags fall from 2 to 1 while the model-change count remains 3. A separate fixture mutation test changes a value and observes the corresponding computed result. |
-| CP-08 | Flag a finding for follow-up or dismiss it. | Only its review state changes. Dismissal without a nonempty reason is rejected. Follow-up is not described as a document correction or engineering approval. |
-| CP-09 | Reload after review decisions, then inspect the export. | Decisions persist. History identifies the run, input fingerprints, finding, prior and new states, timestamp, and reason when required. Export agrees with the visible state. |
-| CP-10 | Compare a different input set after reviewing the previous run. | A new run is identified and findings start unreviewed. Prior decisions are not silently carried onto different input content. |
-| CP-11 | Hash inputs before and after comparison, review, download, and reset. | Source bytes remain unchanged. Existing exported evidence remains available after reset and cleanup. |
-| CP-12 | Complete the browser journey and inspect coverage. | Load, compare, inspect, review, export, and the variation all work. The UI distinguishes review completion from unresolved source coverage and never labels the whole document verified merely because the queue was reviewed. |
-| CP-13 | Download the handoff with pending, flagged, and dismissed findings. | Group counts agree with the saved run. Exact values, source locations, recorded notes, timestamps, history, and fingerprints are present. Reload preserves the same content. |
-| CP-14 | Dismiss the missing B-02 reference and finish the review queue. | The handoff still identifies the unavailable source and 1 of 5 unable-to-check references. It states that decisions do not correct documents or establish readiness to issue. Reset produces a fresh handoff with no inherited notes and preserves prior downloads. |
-
-## Evidence
-
-Keep the input fingerprints, expected-versus-actual assertions for both fixtures, review JSON, Markdown handoffs before and after review, and browser evidence showing comparison, source inspection, and a recorded decision. The shared UI criteria also apply.
-
-## Excluded from this build
-
-Arbitrary PDF extraction, live HydroCAD access, file watching, automatic dependency discovery, automatic report edits, CAD manipulation, engineering tolerances, and compliance certification. An optional LLM explanation does not determine the findings.
+Run `npm run verify:all` from the repo root. The `verify-kapur` skill describes the full gate and browser review. `verification/changes.spec.ts` covers initial display, source inspection, keyboard selection, computed totals for both examples, Markdown and JSON agreement, review persistence, failures, responsive screens, and deterministic mutation cases. `verification/keyboard.spec.ts`, `verification/shell.spec.ts`, and the control CLI also exercise Product 1. Inspect the rendered desktop and phone screens, not just test results.

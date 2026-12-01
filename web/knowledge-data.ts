@@ -85,7 +85,7 @@ export function parseAnswer(value: unknown): Answer {
     !Array.isArray(value.citations) || !value.citations.every(isCitation) ||
     !Array.isArray(value.actions) || !value.actions.every(isAction) || value.actions.length !== 1 ||
     value.actions[0].question !== value.question || value.actions[0].at !== value.completedAt ||
-    !(value.status === 'supported' && value.citations.length > 0 && value.message === null ||
+    !(value.status === 'supported' && value.citations.length > 0 && (value.message === null || typeof value.message === 'string') ||
       value.status === 'unsupported' && value.citations.length === 0 && typeof value.message === 'string')) {
     throw new Error(message)
   }

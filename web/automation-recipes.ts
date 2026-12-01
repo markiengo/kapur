@@ -4,6 +4,15 @@ export type Step = {op:'filter';column:'scenario'|'storm_event';value:string} | 
 export type SavedRecipe = {id:string;name:string;steps:Step[];updatedAt:string}
 export const LIBRARY_KEY = 'kapur.automation.recipes'
 export const MAX_RECIPES = 12
+export const DEFAULT_RECIPE_NAME = '10-year proposed runoff summary'
+export const DEFAULT_RECIPE_STEPS:Step[] = [
+  {op:'filter',column:'scenario',value:'proposed'},
+  {op:'filter',column:'storm_event',value:'10-year'},
+  {op:'select',columns:['basin_id','peak_outflow_cfs','storage_volume_ft3']},
+  {op:'sort',column:'basin_id'},
+]
+export const BUNDLED_RECIPE_ID = '00000000-0000-4000-8000-000000000001'
+const bundledRecipe:SavedRecipe = {id:BUNDLED_RECIPE_ID,name:DEFAULT_RECIPE_NAME,steps:DEFAULT_RECIPE_STEPS,updatedAt:''}
 const MAX_STORAGE_LENGTH = 64 * 1024
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
@@ -48,7 +57,7 @@ export function readRecipeLibrary():{recipes:SavedRecipe[];notice:string} {
   const recovery = 'Some saved recipes could not be read. Valid recipes are still available; record and save a recipe to continue.'
   try {
     const raw = localStorage.getItem(LIBRARY_KEY)
-    if (!raw) return {recipes:[],notice:''}
+    if (!raw) return {recipes:[bundledRecipe],notice:''}
     if (raw.length>MAX_STORAGE_LENGTH) return {recipes:[],notice:recovery}
     const stored:unknown = JSON.parse(raw)
     if (!isRecord(stored) || !hasKeys(stored,['version','recipes']) || stored.version!==1 || !Array.isArray(stored.recipes)) {
@@ -60,7 +69,7 @@ export function readRecipeLibrary():{recipes:SavedRecipe[];notice:string} {
         typeof item.id!=='string' || !uuid.test(item.id) ||
         typeof item.name!=='string' || !recipeName(item.name) || item.name.length>80 ||
         !isSteps(item.steps) || !item.steps.length ||
-        typeof item.updatedAt!=='string' || item.updatedAt.length>30 || !Number.isFinite(Date.parse(item.updatedAt))) continue
+        typeof item.updatedAt!=='string' || item.updatedAt.length>30 || (item.updatedAt!=='' && !Number.isFinite(Date.parse(item.updatedAt)))) continue
       const name = recipeName(item.name)
       if (recipes.some(recipe=>recipe.id===item.id || recipe.name.toLowerCase()===name.toLowerCase())) continue
       recipes.push({id:item.id,name,steps:item.steps,updatedAt:item.updatedAt})
