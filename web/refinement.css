@@ -17,3 +17,8 @@ button,input,select,textarea{transition:background-color 180ms ease,border-color
 @media(max-width:900px){.knowledge-library{position:static}}
 .top-nav a{background:#fff}.top-nav a[aria-current]{background:transparent}.page-head h1:focus{outline:0}
 @media(max-width:600px){.auto-stages{width:100%;justify-content:space-between}.auto-stages li{font-size:11px}.auto-toolbar>.auto-button{padding-block:4px;min-height:28px}.auto-toolbar{row-gap:8px}}
+.product-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--space-6);margin:0 0 var(--space-6);padding:0 0 var(--space-5);border-bottom:1px solid #e9e5ed}
+.product-context h2{margin:0 0 var(--space-1);font-size:var(--text-sm);font-weight:650;color:#5e5966}
+.product-context p{margin:0;font-size:var(--text-sm);line-height:var(--leading-relaxed);color:#45414a}
+.product-context.peach h2{color:#9a6148}.product-context.mint h2{color:#47765f}.product-context.lilac h2{color:#6d568b}
+@media(max-width:600px){.product-context{grid-template-columns:1fr;gap:var(--space-3);margin-bottom:var(--space-5)}}
