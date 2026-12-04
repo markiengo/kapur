@@ -1,0 +1,13 @@
+.kapur/
+.venv/
+node_modules/
+test-results/
+playwright-report/
+dist/
+docs/
+.agents/
+verification/
+.git/
+.env
+.env.*
+.vercel/
