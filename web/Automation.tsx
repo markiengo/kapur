@@ -19,12 +19,12 @@ type Export = 'A' | 'B'
 type ApprovalIntent = {candidateKey:string;session:string;by:string;fingerprints:Fingerprints}
 const ROOT = '/api/automation'
 const SESSION_KEY = 'kapur.automation.session'
-const DRAFT_KEY = 'kapur.automation.draft'
+const DRAFT_KEY = 'kapur.automation.draft.v2'
 const DEFAULT_NAME = DEFAULT_RECIPE_NAME
 type Draft = {session:string;steps:Step[];name:string;which:Export;finished:boolean;recording:boolean;receiptId:string}
 
 function readDraft(session:string):Draft {
-  const initial:Draft = {session,steps:DEFAULT_RECIPE_STEPS,name:DEFAULT_NAME,which:'A',finished:true,recording:false,receiptId:''}
+  const initial:Draft = {session,steps:[],name:'',which:'A',finished:false,recording:false,receiptId:''}
   try {
     if (sessionStorage.getItem('kapur.automation.opened') !== 'yes') {
       sessionStorage.setItem('kapur.automation.opened','yes')
@@ -229,7 +229,7 @@ export default function Automation(){
     const next = crypto.randomUUID()
     try { localStorage.setItem(SESSION_KEY,next) } catch { setStorageError('Your browser could not keep this session after reload.') }
     setSession(next)
-    setRecording(false);setFinished(true);setSteps(DEFAULT_RECIPE_STEPS);setName(DEFAULT_NAME)
+    setRecording(false);setFinished(false);setSteps([]);setName('')
     setField('scenario');setValue('proposed');setPicked(['basin_id','peak_outflow_cfs','storage_volume_ft3'])
     setPrepared(undefined);setApproval(undefined);setLastApproved(undefined);setHistory([]);setReceiptId('');setRunError('');setTab('python');setShowSource(false)
     switchExport('A')

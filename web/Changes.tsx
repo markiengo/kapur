@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {useReducedMotion} from 'motion/react'
 import {MetricBars, ProgressRing} from './Analytics'
 import {ArrowDownToLine, ArrowRight, FileText, GitCompareArrows, RotateCcw, Check, ChevronRight, AlertTriangle, CircleHelp} from 'lucide-react'
-import {handoffMarkdown, reviewHandoff, kindNames, reviewNames, isPacket, isRecord, isRun, roles, type Packet, type Role, type Row, type Documents, type Run} from './changes-contract'
+import {handoffMarkdown, reviewHandoff, kindNames, reviewNames, isDocuments, isPacket, isRecord, isRun, roles, type Packet, type Role, type Row, type Documents, type Run} from './changes-contract'
 import Listbox from './Listbox'
 import './changes.css'
 
@@ -81,7 +81,7 @@ export default function Changes(){
   const unreviewed = run?.findings.filter(item=>item.state==='unreviewed').length ?? 0
   const handoff = run ? reviewHandoff(run) : []
   const latestDecision = run?.history.filter(entry=>entry.findingId===finding?.id).at(-1)
-  const currentStep = run ? 1 : documents ? 1 : 0
+  const currentStep = run ? 1 : 0
   const fixed = run?.references.filter(item=>item.kind==='current' && changed(item.before,item.after)).length ?? 0
   const stale = run?.findings.filter(item=>item.kind==='stale').length ?? 0
   const current = run?.references.filter(item=>item.kind==='current').length ?? 0
@@ -109,10 +109,11 @@ export default function Changes(){
             return
           }
           localStorage.removeItem(storageKey)
-          setMessage('The saved comparison is no longer available. A new comparison has been prepared.')
+          setMessage('The saved comparison is no longer available. Choose the example and compare again.')
         }
       }
-      showRun(await request('/runs',isRun,{packet:'partially_corrected',session:reviewSession.current}))
+      setPacket('baseline')
+      setDocuments(await request('/inputs/baseline',isDocuments))
     }catch(cause){setError(failure(cause,{kind:'load'}))}
     finally{setBusy(false)}
   }
@@ -126,8 +127,12 @@ export default function Changes(){
     setPacket(next); setDocuments(null); setRun(null); setSelected(''); setSource(null); setKind(''); setReview(''); setReason('')
     localStorage.removeItem(storageKey)
     try{
-      showRun(await request('/runs',isRun,{packet:next,session:reviewSession.current,previousRunId}))
-      if(!reset)setMessage('Comparison ready. Matching review decisions and notes were retained.')
+      if(reset){
+        setDocuments(await request('/inputs/'+next,isDocuments))
+      } else {
+        showRun(await request('/runs',isRun,{packet:next,session:reviewSession.current,previousRunId}))
+        setMessage('Comparison ready. Matching review decisions and notes were retained.')
+      }
     }catch(cause){setError(failure(cause,{kind:'packet',packet:next}))}
     finally{setBusy(false)}
   }
@@ -201,8 +206,8 @@ export default function Changes(){
         <Listbox label="Example" disabled={busy} value={packet} onChange={next=>{if(isPacket(next))void choosePacket(next)}} options={[{value:'baseline',label:'Original report — 0 of 3 fixed'},{value:'partially_corrected',label:'Partly fixed report — 2 of 3 fixed'}]}/>
       </div>
       {documents && <div className="cp-source-links">{roles.map(role=><button type="button" key={role} onClick={()=>setSource({role})} className={'cp-source-link '+role}><FileText size={17}/><span>{roleNames[role]}</span><ArrowRight size={14}/></button>)}</div>}
-      <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy || !documents} onClick={()=>void compare()}><GitCompareArrows size={17}/> Recompute comparison</button><button className="cp-button cp-quiet" disabled={busy} onClick={()=>run?.history.length?setResetWarning(true):void choosePacket('partially_corrected',true)}><RotateCcw size={15}/> Reset demo</button></div>
-      {resetWarning && <section className="cp-reset-warning" aria-label="Confirm review reset"><strong>Reset clears the recorded review decisions in this demo.</strong><p>Download the pass-on first if you need the notes and decision history.</p><div className="cp-actions"><button className="cp-button" onClick={()=>download('handoff')}>Download pass-on (Markdown)</button><button className="cp-button" onClick={()=>download('evidence')}>Download pass-on (JSON)</button><button className="cp-button" onClick={()=>setResetWarning(false)}>Cancel reset</button><button className="cp-button cp-primary" onClick={()=>void choosePacket('partially_corrected',true)}>Reset and clear decisions</button></div></section>}
+      <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy || !documents} onClick={()=>void compare()}><GitCompareArrows size={17}/> {run?'Recompute comparison':'Compare revisions'}</button><button className="cp-button cp-quiet" disabled={busy} onClick={()=>run?.history.length?setResetWarning(true):void choosePacket('baseline',true)}><RotateCcw size={15}/> Reset demo</button></div>
+      {resetWarning && <section className="cp-reset-warning" aria-label="Confirm review reset"><strong>Reset clears the recorded review decisions in this demo.</strong><p>Download the pass-on first if you need the notes and decision history.</p><div className="cp-actions"><button className="cp-button" onClick={()=>download('handoff')}>Download pass-on (Markdown)</button><button className="cp-button" onClick={()=>download('evidence')}>Download pass-on (JSON)</button><button className="cp-button" onClick={()=>setResetWarning(false)}>Cancel reset</button><button className="cp-button cp-primary" onClick={()=>void choosePacket('baseline',true)}>Reset and clear decisions</button></div></section>}
     </section>
     {error && <div className="cp-alert" role="alert"><span>{error.message}</span>{error.recovery && <button className="cp-button" disabled={busy} onClick={()=>{if(error.recovery)void retry(error.recovery)}}>Retry request</button>}</div>}
     <div className="cp-message" role="status">{message || (busy ? 'Working…' : '')}</div>
