@@ -37,7 +37,7 @@ test('the workbench fits desktop, tablet, and phone sizes', async ({page}, info)
 test('comparison respects reduced motion and moves focus to the results', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/changes')
-  await page.getByRole('button',{name:'Recompute comparison',exact:true}).click()
+  await page.getByRole('button',{name:'Compare revisions',exact:true}).click()
   const results=page.getByLabel('Comparison totals')
   await expect(results).toBeFocused()
   await expect(results).toHaveCSS('animation-name','none')

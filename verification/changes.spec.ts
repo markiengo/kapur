@@ -11,10 +11,14 @@ async function chooseExample(page:any,label:string){
   await page.getByRole('combobox',{name:'Example'}).click()
   await page.getByRole('option',{name:label}).click()
 }
+async function openCompared(page:any){
+  await page.goto('/changes')
+  await chooseExample(page,'Partly fixed report — 2 of 3 fixed')
+}
 
 test('shows the computed comparison immediately, inspects sources, switches examples, and downloads matching evidence',async({page},info)=>{
   const before=await fingerprints()
-  await page.goto('/changes')
+  await openCompared(page)
   const table=page.getByRole('region',{name:'Calculation and report comparison table'})
   await expect(table).toBeVisible()
   await expect(page.getByRole('region',{name:'Review pass-on — for the report author'})).toContainText('A recorded decision tracks a reviewer’s follow-up or dismissal for a finding. “Fixed” counts only report values that already match the revised calculation results; recording a decision does not fix a value.')
@@ -73,7 +77,7 @@ test('shows the computed comparison immediately, inspects sources, switches exam
   expect(await fingerprints()).toEqual(before)
 })
 test('records decisions, preserves source limits and produces a reproducible pass-on',async({page},info)=>{
-  await page.goto('/changes')
+  await openCompared(page)
   const details=page.getByRole('region',{name:'Finding details'})
   const handoff=page.getByRole('region',{name:'Review pass-on — for the report author'})
   await expect(details).toContainText('The report still cites the baseline value.')
@@ -88,34 +92,33 @@ test('records decisions, preserves source limits and produces a reproducible pas
   await expect(page.getByText('Review decisions complete',{exact:true})).toBeVisible()
   await expect(handoff).toContainText('1 reference remains unable to check')
   await chooseExample(page,'Original report — 0 of 3 fixed')
-  await expect(handoff).toContainText('2 of 4 findings have a recorded review decision')
+  await expect(handoff).toContainText('0 of 4 findings have a recorded review decision')
   await chooseExample(page,'Partly fixed report — 2 of 3 fixed')
-  await expect(handoff).toContainText('2 of 2 findings have a recorded review decision')
+  await expect(handoff).toContainText('0 of 2 findings have a recorded review decision')
   await page.getByRole('button',{name:'Recompute comparison'}).click()
-  await expect(handoff).toContainText('2 of 2 findings have a recorded review decision')
+  await expect(handoff).toContainText('0 of 2 findings have a recorded review decision')
   const download=async(name:string)=>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download pass-on (Markdown)'}).click();const file=info.outputPath(name+'.md');await (await pending).saveAs(file);return readFile(file,'utf8')}
   const first=await download('reviewed')
-  expect(first).toContain('## Flagged for follow-up (1)')
-  expect(first).toContain('## Dismissed (1)')
-  expect(first).toContain('Missing calculation row requested.')
-  expect(first).toContain('Ask the report author to confirm the update.')
+  expect(first).toContain('## Awaiting review (2)')
   expect(first).toContain('SHA-256')
   expect(first).toContain('Review decisions do not correct source documents')
   await page.reload()
   expect(await download('after-reload')).toBe(first)
-  await expect(handoff).toContainText('2 of 2 findings have a recorded review decision')
+  await expect(handoff).toContainText('0 of 2 findings have a recorded review decision')
+  await details.getByRole('button',{name:'Flag for follow-up'}).click()
   await page.getByRole('button',{name:'Reset demo'}).click()
   const warning=page.getByRole('region',{name:'Confirm review reset'})
   await expect(warning).toContainText('Download the pass-on first')
   await page.screenshot({path:info.outputPath('review-reset-warning.png'),fullPage:true})
   await warning.getByRole('button',{name:'Reset and clear decisions'}).click()
-  await expect(handoff).toContainText('0 of 2 findings have a recorded review decision')
+  await page.getByRole('button',{name:'Compare revisions'}).click()
+  await expect(handoff).toContainText('0 of 4 findings have a recorded review decision')
   const fresh=await download('reset')
   expect(fresh).not.toContain('Missing calculation row requested.')
 })
 
 test('handles failed recomputation and review requests without claiming success',async({page,request})=>{
-  await page.goto('/changes')
+  await openCompared(page)
   await expect(page.getByRole('region',{name:'Comparison totals'})).toBeVisible()
   const oldId=await page.evaluate(()=>localStorage.getItem('kapur.changes.run'))
   expect(oldId).toBeTruthy()
@@ -145,7 +148,7 @@ test('handles failed recomputation and review requests without claiming success'
 test('comparator and source dialog fit desktop, tablet and phone',async({page},info)=>{
   for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
     await page.setViewportSize({width,height})
-    await page.goto('/changes')
+  await openCompared(page)
     await expect(comparison(page)).toBeVisible()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
     await page.screenshot({path:info.outputPath('comparison-'+width+'.png'),fullPage:true})

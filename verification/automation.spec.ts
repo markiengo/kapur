@@ -15,6 +15,11 @@ const recipe = {
 const prefix = 'basin_id,peak_outflow_cfs,storage_volume_ft3\n'
 const sourcePaths=['fixtures/automation/export-A.csv','fixtures/automation/export-B.csv']
 const hash=async (path:string)=>createHash('sha256').update(await readFile(path)).digest('hex')
+async function openCompletedExample(page:Page) {
+  await page.goto('/automation')
+  await page.getByRole('button',{name:'Load recipe'}).click()
+  await expect(page.getByRole('table',{name:'Transformed input preview'})).toBeVisible()
+}
 async function choose(page:Page,label:string,option:string|RegExp) {
   await page.getByRole('combobox',{name:label,exact:true}).click()
   await page.getByRole('option',{name:option,exact:typeof option==='string'}).click()
@@ -62,8 +67,8 @@ async function capture(page:Page, info:TestInfo, filename:string) {
 }
 
 test('starts with the correct summary and an enabled first filter action',async ({page})=>{
-  await page.goto('/automation')
-  await expect(page.locator('.auto-steps li')).toHaveText([
+  await openCompletedExample(page)
+  await expect(page.locator('.auto-steps li')).toContainText([
     '1Scenario is proposed','2Storm event is 10-year','3Keep Basin, Peak outflow, Storage volume','4Sort Basin ascending',
   ])
   await expect(page.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveText(['B-013.810500','B-022.47200'])
@@ -74,17 +79,17 @@ test('starts with the correct summary and an enabled first filter action',async 
   await addFilter.click()
   await expect(page.getByRole('combobox',{name:'Filter column'})).toContainText('Scenario')
   await expect(page.getByRole('combobox',{name:'Filter value'})).toContainText('proposed')
-  await expect(page.locator('.auto-steps li')).toHaveText(['1Scenario is proposed'])
+  await expect(page.locator('.auto-steps li')).toContainText(['1Scenario is proposed'])
   await expect(page.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveCount(4)
   await resetUI(page)
-  await expect(page.locator('.auto-steps li')).toHaveCount(4)
-  await expect(page.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveText(['B-013.810500','B-022.47200'])
+  await expect(page.locator('.auto-steps li')).toHaveCount(0)
+  await expect(page.getByRole('table',{name:'Input rows'}).locator('tbody tr')).toHaveCount(6)
 })
 
 test('approval and reset require clickable in-page confirmation',async ({page},info)=>{
   const nativeDialogs:string[]=[]
   page.on('dialog',dialog=>{nativeDialogs.push(dialog.type());void dialog.dismiss()})
-  await page.goto('/automation')
+  await openCompletedExample(page)
   const approve=page.getByRole('button',{name:'Approve this run',exact:true})
   await expect(approve).toBeDisabled()
   await expect(page.getByText('Approval is disabled until you enter a name or initials.')).toBeVisible()
@@ -110,25 +115,26 @@ test('approval and reset require clickable in-page confirmation',async ({page},i
   await expect(page.getByRole('textbox',{name:'Approver name or initials'})).toHaveValue('Demo operator · reviewer')
   await resetUI(page)
   await expect(page.getByRole('heading',{name:'Run output'})).toHaveCount(0)
-  await expect(page.getByRole('textbox',{name:'Approver name or initials'})).toBeEmpty()
-  await expect(approve).toBeDisabled()
+  await expect(page.getByRole('textbox',{name:'Approver name or initials'})).toHaveCount(0)
+  await expect(approve).toHaveCount(0)
   expect(nativeDialogs).toEqual([])
 })
 
-test('five fresh browser visits start on Export A and a same-tab reload explains Export B',async ({browser})=>{
+test('five fresh browser visits start at step 1 and a same-tab reload keeps Export B',async ({browser})=>{
   for (let visit=0;visit<5;visit++) {
     const fresh=await browser.newPage()
     await fresh.goto('/automation')
-    await expect(fresh.getByRole('combobox',{name:'Input export'})).toContainText('Export A')
-    await expect(fresh.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveText(['B-013.810500','B-022.47200'])
+    await expect(fresh.locator('.auto-stages [aria-current=step]')).toContainText('Record steps')
+    await expect(fresh.getByRole('table',{name:'Input rows'}).locator('tbody tr')).toHaveCount(6)
     await fresh.close()
   }
   const resumed=await browser.newPage()
   await resumed.goto('/automation')
+  await resumed.getByRole('button',{name:'Load recipe'}).click()
   await choose(resumed,'Input export','Export B · prepared input')
   await resumed.reload()
   await expect(resumed.getByRole('combobox',{name:'Input export'})).toContainText('Export B')
-  await expect(resumed.getByText('Remembering Export B from the previous visit.',{exact:false})).toBeVisible()
+  await expect(resumed.getByText('Export B is a second prepared input.',{exact:false})).toBeVisible()
   await resumed.close()
 })
 
@@ -136,7 +142,7 @@ test('records steps, replays both exports, and retains the executed artifact', a
   const sourceHashes=await Promise.all(sourcePaths.map(hash))
   const expectedA=(await (await page.request.post(root+'/preview',{data:{export:'A',recipe}})).json()).fingerprints
   const expectedB=(await (await page.request.post(root+'/preview',{data:{export:'B',recipe}})).json()).fingerprints
-  await page.goto('/automation')
+  await openCompletedExample(page)
   await expect(page.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveText(['B-013.810500','B-022.47200'])
   await expect(page.locator('.auto-steps li')).toHaveCount(4)
   await expect(page.getByText('Rows retained')).toBeVisible()
@@ -240,7 +246,7 @@ test('records steps, replays both exports, and retains the executed artifact', a
   expect(await download(page,info,'Summary CSV','historical-A.csv')).toBe(prefix+'B-01,3.8,10500\nB-02,2.4,7200\n')
   expect(await download(page,info,'Run input CSV','historical-input-A.csv')).toBe(await readFile(sourcePaths[0],'utf8'))
   await approveUI(page)
-  await page.getByRole('button',{name:'Edit steps'}).click()
+  await page.getByRole('button',{name:'Resume recording'}).click()
   await page.getByLabel('Recipe name',{exact:true}).fill('Edited runoff summary')
   await page.getByRole('button',{name:'Undo last step'}).click()
   await expect(page.getByRole('table',{name:'Transformed input preview'}).locator('tbody tr')).toHaveText(['B-022.27500','B-013.610800'])
@@ -251,11 +257,10 @@ test('records steps, replays both exports, and retains the executed artifact', a
   expect(JSON.parse(await download(page,info,'Executed recipe','historical-recipe.json'))).toEqual(savedRecipe)
   await expect(page.getByLabel('Generated Python')).not.toHaveText(generatedPython)
   await approveUI(page)
-  await page.getByRole('button',{name:'Edit steps'}).click()
+  await page.getByRole('button',{name:'Resume recording'}).click()
   await page.getByRole('button',{name:'Finish recording'}).click()
   await expect(page.getByRole('button',{name:'Run automation'})).toBeDisabled()
   await resetUI(page)
-  await page.getByRole('button',{name:'View source rows'}).click()
   await expect(inputRows).toHaveCount(6)
   await expect(page.getByRole('heading',{name:'Run output'})).toHaveCount(0)
   await page.reload()
@@ -290,14 +295,14 @@ test('rejects a stale run without displaying an earlier success and recovers',as
 test('saves two named recipes, restores their steps, and executes a loaded recipe on Export B',async ({page},info)=>{
   await page.goto('/automation')
   await recordRecipe(page)
-  await page.getByRole('button',{name:'Save recipe',exact:true}).click()
-  await expect(page.getByRole('status')).toContainText('Saved “10-year proposed runoff summary” in this browser.')
+  await page.getByRole('button',{name:'Save recipe to library',exact:true}).click()
+  await expect(page.locator('.auto-library-notice')).toContainText('Saved “10-year proposed runoff summary” in this browser.')
   await approveUI(page)
   await page.getByRole('button',{name:'Load recipe',exact:true}).click()
   await expect(page.getByRole('button',{name:'Run automation',exact:true})).toBeDisabled()
-  await expect(page.getByRole('list',{name:'Workflow stage'}).locator('[aria-current]')).toHaveText('2Review recipe')
+  await expect(page.getByRole('list',{name:'Workflow stage'}).locator('[aria-current]')).toContainText('Review recipe')
 
-  await page.getByRole('button',{name:'Edit steps',exact:true}).click()
+  await page.getByRole('button',{name:'Resume recording',exact:true}).click()
   for (let index=0;index<3;index++) await page.getByRole('button',{name:'Undo last step',exact:true}).click()
   await choose(page,'Filter column','Storm event')
   await choose(page,'Filter value','100-year')
@@ -305,16 +310,16 @@ test('saves two named recipes, restores their steps, and executes a loaded recip
   await page.getByRole('button',{name:'Keep selected columns',exact:true}).click()
   await page.getByRole('button',{name:'Sort Basin ascending',exact:true}).click()
   await page.getByLabel('Recipe name',{exact:true}).fill('100-year proposed runoff summary')
-  await page.getByRole('button',{name:'Finish recording',exact:true}).click()
-  await page.getByRole('button',{name:'Save recipe',exact:true}).click()
-  await expect(page.getByRole('status')).toContainText('Saved “100-year proposed runoff summary” in this browser.')
+  await page.getByRole('button',{name:'Finish recording — review',exact:true}).click()
+  await page.getByRole('button',{name:'Save recipe to library',exact:true}).click()
+  await expect(page.locator('.auto-library-notice')).toContainText('Saved “100-year proposed runoff summary” in this browser.')
   await expect(page.getByLabel('Generated Python',{exact:true})).toContainText("'value': '100-year'")
   await approveUI(page)
   const stored = await page.evaluate(()=>JSON.parse(localStorage.getItem('kapur.automation.recipes')!))
   expect(stored.version).toBe(1)
   expect(stored.recipes).toHaveLength(2)
   for (const saved of stored.recipes) expect(Object.keys(saved).sort()).toEqual(['id','name','steps','updatedAt'])
-  expect(await page.evaluate(()=>localStorage.getItem('kapur.automation.draft'))).not.toContain('approval')
+  expect(await page.evaluate(()=>localStorage.getItem('kapur.automation.draft.v2'))).not.toContain('approval')
   await page.reload()
   await expect(page.getByLabel('Recipe name',{exact:true})).toHaveValue('100-year proposed runoff summary')
   await expect(page.getByRole('button',{name:'Run automation',exact:true})).toBeDisabled()
@@ -359,16 +364,16 @@ test('saves two named recipes, restores their steps, and executes a loaded recip
 test('makes name collisions explicit and keeps the saved recipe unchanged until updated',async ({page})=>{
   await page.goto('/automation')
   await recordRecipe(page)
-  await page.getByRole('button',{name:'Save recipe',exact:true}).click()
-  await page.getByRole('button',{name:'Edit steps',exact:true}).click()
+  await page.getByRole('button',{name:'Save recipe to library',exact:true}).click()
+  await page.getByRole('button',{name:'Resume recording',exact:true}).click()
   await page.getByRole('button',{name:'Undo last step',exact:true}).click()
   await page.getByLabel('Recipe name',{exact:true}).fill('  10-YEAR   proposed runoff summary  ')
-  await page.getByRole('button',{name:'Finish recording',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Save recipe',exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Finish recording — review',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Save recipe to library',exact:true})).toHaveCount(0)
   await expect(page.getByText('Updates the saved recipe with this name. Use a new name to save a separate copy.',{exact:true})).toBeVisible()
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('kapur.automation.recipes')!).recipes[0].steps.length)).toBe(4)
   await page.getByRole('button',{name:'Update saved recipe',exact:true}).click()
-  await expect(page.getByRole('status')).toContainText('Updated “10-YEAR proposed runoff summary” in this browser.')
+  await expect(page.locator('.auto-library-notice')).toContainText('Updated “10-YEAR proposed runoff summary” in this browser.')
   await page.reload()
   await expect(page.getByRole('combobox',{name:'Saved recipe',exact:true})).toContainText('10-YEAR proposed runoff summary')
   await page.getByRole('button',{name:'Load recipe',exact:true}).click()
@@ -413,7 +418,7 @@ test('recovers from malformed storage, keeps valid entries, and bounds the libra
   await expect(page.getByRole('option')).toHaveCount(12)
   await page.keyboard.press('Escape')
   await page.getByLabel('Recipe name',{exact:true}).fill('Thirteenth recipe')
-  await expect(page.getByRole('button',{name:'Save recipe',exact:true})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Save recipe to library',exact:true})).toBeDisabled()
   await expect(page.getByText('Your library is full. Use an existing name to update that recipe.',{exact:true})).toBeVisible()
 })
 
@@ -427,7 +432,7 @@ test('reports storage write failure without claiming the recipe was saved',async
       original.call(this,key,value)
     }
   })
-  await page.getByRole('button',{name:'Save recipe',exact:true}).click()
+  await page.getByRole('button',{name:'Save recipe to library',exact:true}).click()
   await expect(page.getByRole('alert')).toContainText('Your browser could not save this recipe.')
   await expect(page.getByLabel('Generated Python',{exact:true})).toBeVisible()
   await expect(page.getByRole('combobox',{name:'Saved recipe',exact:true})).toHaveCount(0)
@@ -437,7 +442,7 @@ test('shows invalid-input recovery, runner failure, and explicit zero-row output
   await page.goto('/automation')
   await recordRecipe(page)
   await page.route('**/api/automation/preview',route=>route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({detail:'Export A, row 2: peak_outflow_cfs must be a finite number.'})}))
-  await page.getByRole('button',{name:'Edit steps'}).click()
+  await page.getByRole('button',{name:'Resume recording'}).click()
   await page.getByLabel('Recipe name',{exact:true}).fill('Validate input')
   await expect(page.getByRole('alert')).toContainText('row 2: peak_outflow_cfs')
   await expect(page.getByRole('button',{name:'Finish recording'})).toBeDisabled()

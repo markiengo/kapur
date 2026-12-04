@@ -12,7 +12,6 @@ const storageKey = 'kapur:knowledge:answer'
 const categories = [
   {name: 'Review & issue', questions: [
     'What should I check before issuing a drainage report?',
-    'Can the preparer alone complete the document review?',
     'What source version information must a review record include?',
     'What should I inspect and record when reviewing a flagged passage?',
   ]},
@@ -232,7 +231,7 @@ export default function Knowledge() {
     <section className="panel knowledge-question" aria-labelledby="knowledge-question-heading">
       <div className="knowledge-title-row">
         <div><h2 id="knowledge-question-heading">Ask the project library</h2><p>Try a question about reviews, model exports, or project procedures.</p></div>
-        <span className="knowledge-engine" aria-label="Extractive answering from current source passages" title="Extractive answering means each answer is a quote from the current documents; no AI writes it."><BookOpen size={14} aria-hidden="true"/> Answers from source passages</span>
+        <span className="knowledge-engine" aria-label="Answers from current source passages"><BookOpen size={14} aria-hidden="true"/> Answers from source passages</span>
       </div>
       <p className="knowledge-plain-mode">Answers come only from quoted passages. No AI writes the answers.</p>
       <form onSubmit={ask}>
@@ -246,6 +245,7 @@ export default function Knowledge() {
             {pending ? 'Searching…' : 'Find answer'} <ArrowRight size={16} aria-hidden="true"/>
           </button>
         </div>
+        {!library && <p role="status">Loading the document library before questions can be answered.</p>}
         <p id="knowledge-query-help" className="knowledge-query-help">Include the subject in each question. Select an example to fill the box, then edit it or find the answer.</p>
       </form>
       <section className="knowledge-proof" aria-label="Try three proof questions"><h3>How it works · Try these three</h3><ol>{proofQuestions.map(item=><li key={item.label}><span>{item.label}</span><button type="button" disabled={pending} onClick={()=>{setQuestion(item.question);input.current?.focus()}}>{item.question}</button></li>)}</ol></section>
@@ -273,7 +273,7 @@ export default function Knowledge() {
             {turns.map((turn, index) => <li key={turn.runId}><button type="button" disabled={pending}
               aria-pressed={answer?.runId === turn.runId} aria-label={'Reopen question ' + (index + 1) + ': ' + turn.question}
               onClick={() => openTurn(turn)}><span>{index + 1}</span><strong>{turn.question}</strong>
-              <small>{library && turn.corpusFingerprint !== library.corpusFingerprint ? 'Sources changed' : turn.status === 'supported' ? turn.citations.length + (turn.citations.length === 1 ? ' source passage' : ' source passages') : 'Not supported'}</small>
+              <small>{library && turn.corpusFingerprint !== library.corpusFingerprint ? 'Sources changed' : turn.status === 'supported' ? turn.citations.length + (turn.citations.length === 1 ? ' source passage' : ' source passages') : 'Not covered in the documents'}</small>
             </button></li>)}
           </ol>
         </details>}
@@ -332,7 +332,7 @@ export default function Knowledge() {
               onClick={event => {sourceTrigger.current = event.currentTarget; sourceTriggerId.current = item.id; setSelected({kind: 'library', id:item.id})}}>
               <FileText size={17} aria-hidden="true"/><span><strong className={item.status==='superseded'?'knowledge-old-title':undefined}>{item.title.replace(/^Synthetic /,'')}</strong><small>{item.id} · {item.revision}</small></span>
               <span className={'knowledge-tag ' + item.status}>{item.status === 'current' ? 'Current' : 'Superseded'}</span>
-            </button></li>)}
+            </button>{item.replacement && <button className="knowledge-replacement" onClick={()=>setSelected({kind:'library',id:item.replacement!})}>Superseded — see {item.replacement} {library.documents.find(candidate=>candidate.id===item.replacement)?.revision}</button>}</li>)}
           </ul> : <p role="status">Loading documents…</p>}
         </>}
       </aside>

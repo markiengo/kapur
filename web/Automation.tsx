@@ -4,9 +4,17 @@ import './automation.css'
 import {ProgressRing} from './Analytics'
 import {columns, isSteps, MAX_RECIPES, readRecipeLibrary, recipeName, writeRecipeLibrary, DEFAULT_RECIPE_NAME, DEFAULT_RECIPE_STEPS, BUNDLED_RECIPE_ID, type Column, type SavedRecipe, type Step} from './automation-recipes'
 import AutomationListbox from './AutomationListbox'
+import exportA from '../fixtures/automation/export-A.csv?raw'
+import exportB from '../fixtures/automation/export-B.csv?raw'
 
 const labels: Record<Column,string> = {basin_id:'Basin',scenario:'Scenario',storm_event:'Storm event',peak_outflow_cfs:'Peak outflow (cfs)',storage_volume_ft3:'Storage volume (ft³)'}
 type TableData = {columns:Column[];rows:Partial<Record<Column,string>>[]}
+function preparedRows(csv:string):TableData {
+  const [header,...lines]=csv.trim().split(/\r?\n/)
+  const fields=header.split(',') as Column[]
+  return {columns:fields,rows:lines.map(line=>Object.fromEntries(line.split(',').map((value,index)=>[fields[index],value])))}
+}
+const bundledExports:{A:TableData;B:TableData}={A:preparedRows(exportA),B:preparedRows(exportB)}
 type Fingerprints = {recipe:string;code:string;input:string}
 type Preview = TableData & {recipe:{version:number;name:string;steps:Step[]};code:string;fingerprints:Fingerprints}
 type Receipt = {
@@ -110,7 +118,7 @@ export default function Automation(){
   const [field,setField] = useState<'scenario'|'storm_event'>('scenario')
   const [value,setValue] = useState('proposed')
   const [picked,setPicked] = useState<Column[]>(['basin_id','peak_outflow_cfs','storage_volume_ft3'])
-  const [source,setSource] = useState<{which:Export;data:TableData}>()
+  const [source,setSource] = useState<{which:Export;data:TableData}>({which:saved.which,data:bundledExports[saved.which]})
   const [prepared,setPrepared] = useState<{key:string;data:Preview}>()
   const [approval,setApproval] = useState<Approval>()
   const [approver,setApprover] = useState('')
@@ -127,6 +135,7 @@ export default function Automation(){
   const [retry,setRetry] = useState(0)
   const [tab,setTab] = useState<'python'|'json'>('python')
   const [showSource,setShowSource] = useState(false)
+  const [lastRunId,setLastRunId] = useState('')
   const candidateKey = JSON.stringify({export:which,recipe:{name:name.trim(),steps}})
   const preview = prepared?.key === candidateKey ? prepared.data : undefined
   const currentSource = source?.which === which ? source.data : undefined
@@ -135,9 +144,10 @@ export default function Automation(){
   const receipt = history.find(item=>item.id===receiptId)
   const stage = !finished ? 'Record steps' : approval || pending==='run' || receipt ? 'Run & export' : 'Review recipe'
   const available = steps.reduce<readonly Column[]>((result,step) => step.op==='select' ? step.columns : result,columns)
-  const sourceStatus = table ? table.rows.length + (table.rows.length===1 ? ' row' : ' rows') : error||loadError||runError ? 'Unavailable' : 'Loading…'
+  const sourceStatus = table ? table.rows.length + (table.rows.length===1 ? ' row' : ' rows') : error||loadError||runError ? 'Unavailable' : `Preparing ${bundledExports[which].rows.length} source rows…`
   const selectedRecipe = recipes.find(recipe=>recipe.id===selectedRecipeId)
   const matchingRecipe = recipes.find(recipe=>recipe.name.toLowerCase()===recipeName(name).toLowerCase())
+  const savedVersion = matchingRecipe && JSON.stringify(matchingRecipe.steps)===JSON.stringify(steps) && matchingRecipe.name===recipeName(name)
   const namedTaskMismatch = finished && recipeName(name).toLowerCase()===DEFAULT_NAME && steps.length>0 && JSON.stringify(steps)!==JSON.stringify(DEFAULT_RECIPE_STEPS)
   const fingerprintChanged = !!lastApproved && !!preview && (lastApproved.fingerprints.recipe!==preview.fingerprints.recipe || lastApproved.fingerprints.input!==preview.fingerprints.input)
   const confirmedIntent = approvalIntent && preview && approvalIntent.candidateKey===candidateKey && approvalIntent.session===session && approvalIntent.by===approver.trim().replace(/\s+/g,' ') && JSON.stringify(approvalIntent.fingerprints)===JSON.stringify(preview.fingerprints) ? approvalIntent : undefined
@@ -152,7 +162,7 @@ export default function Automation(){
 
   useEffect(()=>{
     const controller = new AbortController()
-    setSource(undefined)
+    setSource({which,data:bundledExports[which]})
     api<TableData>('/exports/'+which,undefined,controller.signal)
       .then(data=>setSource({which,data}))
       .catch((error:Error)=>{if (!controller.signal.aborted) setLoadError(error.message)})
@@ -204,6 +214,7 @@ export default function Automation(){
 
   function startRecording(){
     setSteps([]);setFinished(false);setRecording(true);setApproval(undefined)
+    setName(DEFAULT_NAME)
     setField('scenario');setValue('proposed');setPicked(['basin_id','peak_outflow_cfs','storage_volume_ft3'])
     setReceiptId('');setError('');setRunError('');setShowSource(false)
   }
@@ -230,6 +241,8 @@ export default function Automation(){
     try { localStorage.setItem(SESSION_KEY,next) } catch { setStorageError('Your browser could not keep this session after reload.') }
     setSession(next)
     setRecording(false);setFinished(false);setSteps([]);setName('')
+    setLibraryNotice('')
+    setLastRunId('')
     setField('scenario');setValue('proposed');setPicked(['basin_id','peak_outflow_cfs','storage_volume_ft3'])
     setPrepared(undefined);setApproval(undefined);setLastApproved(undefined);setHistory([]);setReceiptId('');setRunError('');setTab('python');setShowSource(false)
     switchExport('A')
@@ -256,6 +269,24 @@ export default function Automation(){
     setReceiptId('');setRunError('');setError('');setLoadError('');setTab('python');setShowSource(false)
     setRetry(previous=>previous+1)
     setLibraryNotice('Loaded “'+selectedRecipe.name+'”. Review the recipe and approve a new run.')
+  }
+
+  function deleteRecipe() {
+    if (!selectedRecipe || pending) return
+    const next=recipes.filter(recipe=>recipe.id!==selectedRecipe.id)
+    try {
+      writeRecipeLibrary(next)
+      setRecipes(next)
+      setSelectedRecipeId(next[0]?.id??'')
+      setLibraryNotice('Deleted “'+selectedRecipe.name+'” from this browser.')
+    } catch (error) {setStorageError((error as Error).message)}
+  }
+
+  function removeStep(index:number) {
+    const next=steps.filter((_,position)=>position!==index)
+    if (!isSteps(next)) {setError('Remove a later step first because it uses a column from this step.');return}
+    setSteps(next);setApproval(undefined);setError('')
+    setFinished(false);setRecording(true)
   }
 
   function requestApproval() {
@@ -294,6 +325,7 @@ export default function Automation(){
       const output = await api<Receipt>('/run',{...JSON.parse(candidateKey),session,approved_by:approval.by,fingerprints:preview.fingerprints,approval:approval.id})
       setHistory(previous=>[output,...previous])
       setReceiptId(output.id)
+      setLastRunId(output.id.slice(0,8))
       if(output.state==='Failed') setError(output.error ?? 'Python did not complete the summary.')
     } catch(error) {
       setRunError((error as Error).message)
@@ -326,11 +358,12 @@ export default function Automation(){
     <div className="auto-toolbar">
       <ol className="auto-stages" aria-label="Workflow stage">
         {['Record steps','Review recipe','Run & export'].map((label,index)=><li key={label} aria-current={stage===label?'step':undefined}>
-          <span>{index+1}</span>{label}{index<2 && <ChevronRight size={14} aria-hidden="true"/>}
+          <span>{index+1}</span>{label}{stage===label && <strong className="auto-you-are-here">You are here</strong>}{index<2 && <ChevronRight size={14} aria-hidden="true"/>}
         </li>)}
       </ol>
       <button type="button" className="auto-button subtle" onClick={()=>setResetWarning(true)} disabled={!!pending}><RotateCcw size={15}/>Reset demo and erase run history</button>
     </div>
+    <p className="auto-next-step" role="status">{stage==='Record steps'?'Next: record table actions, then review the recipe.':stage==='Review recipe'?'Next: inspect the rows and generated Python, then approve one run.':'Next: run the approved recipe and download the summary and evidence.'}</p>
     {resetWarning && <section className="auto-confirmation auto-reset-warning" aria-label="Confirm reset">
       <div><strong>Reset this demo?</strong><p>This starts a new session. Runs in the current session will disappear from this page, and the approver name will be cleared. Saved recipes and files you already downloaded stay available.</p></div>
       <div className="auto-confirmation-actions"><button type="button" className="auto-button subtle" onClick={()=>setResetWarning(false)}>Cancel reset</button><button type="button" className="auto-button danger" onClick={reset}>Reset and clear run history</button></div>
@@ -339,15 +372,16 @@ export default function Automation(){
     <section className="auto-library" aria-label="Recipe library">
       <div className="auto-library-intro"><span className="auto-library-icon"><Bookmark size={20}/></span><div><h2>Your recipe library <span>{recipes.length}/{MAX_RECIPES}</span></h2><p>Saved in this browser. Fresh approval for every run.</p></div></div>
       {recipes.length>0 ? <div className="auto-library-picker"><div>
-        <AutomationListbox label="Saved recipe" value={selectedRecipeId} disabled={!!pending} onChange={setSelectedRecipeId} options={recipes.map(recipe=>({value:recipe.id,label:recipe.name}))}/><button className="auto-button" disabled={!selectedRecipe||!!pending} onClick={loadRecipe}>Load recipe</button>
+        <AutomationListbox label="Saved recipe" value={selectedRecipeId} disabled={!!pending} onChange={setSelectedRecipeId} options={recipes.map(recipe=>({value:recipe.id,label:recipe.name}))}/><button className="auto-button" disabled={!selectedRecipe||!!pending} onClick={loadRecipe}>Load recipe</button><button className="auto-button subtle" disabled={!selectedRecipe||!!pending} onClick={deleteRecipe}>Delete recipe</button>
       </div>{selectedRecipe && <p>{selectedRecipe.steps.length} recorded steps · {selectedRecipe.id===BUNDLED_RECIPE_ID && !selectedRecipe.updatedAt?'Bundled synthetic example':'Updated '+new Date(selectedRecipe.updatedAt).toLocaleDateString()}</p>}</div> :
         <p className="auto-library-empty">Record steps below, then save a named recipe to reuse it.</p>}
       {libraryNotice && <p className="auto-library-notice" role="status">{libraryNotice}</p>}
     </section>
     {storageError && <p role="alert" className="auto-alert">{storageError}</p>}
+    <section className="auto-explainer" aria-label="How this workflow works"><p><strong>Recipe</strong> A saved list of table actions, not a screen recording. It works on either export.</p><p><strong>Export B</strong> A second, slightly different input for replaying the same recipe.</p><p><strong>Fingerprints and approval</strong> Hashes identify the exact recipe and input export. Every run needs fresh approval; a name here is a demo label, not an identity check.</p><p><strong>Output</strong> Summary CSV, run receipt, executed recipe and Python, and the input CSV used for the run.</p></section>
     <section className="auto-boundary" aria-label="What this does not do"><ShieldCheck size={20}/><div><h2>What this does not do</h2><p>It does not check whether the numbers are right. It does not prepare the export for you. It does not approve or issue a report. It repeats only the steps you recorded, on the export you choose, after you approve that run.</p><small title="SYN-001 is a fictional project label.">SYN-001 · Synthetic project example</small></div></section>
 
-    {!finished && <div className="auto-goal"><div><strong>Practice task: prepare a 10-year runoff summary</strong><p>Keep the proposed scenario and 10-year storm. Select basin, peak outflow, and storage volume, then sort by basin.</p></div><FileSpreadsheet size={30} strokeWidth={1.3}/></div>}
+    {!finished && <div className="auto-goal"><div><strong>Practice task: prepare a 10-year runoff summary</strong><p>Keep the proposed scenario and 10-year storm. Basin, peak outflow, and storage volume are checked by default; choose “Keep selected columns” to record that step, then sort by basin.</p></div><FileSpreadsheet size={30} strokeWidth={1.3}/></div>}
 
     {(error||loadError) && <div role="alert" className="auto-alert">
       <span>{error||loadError}</span><button className="auto-button subtle" disabled={!!pending} onClick={()=>{setError('');setLoadError('');setPrepared(undefined);setApproval(undefined);setRetry(previous=>previous+1)}}>Reload preview</button>
@@ -363,44 +397,45 @@ export default function Automation(){
 
         {finished && <div className="auto-replay-pick">
           <AutomationListbox label="Input export" value={which} disabled={!!pending} onChange={next=>switchExport(next as Export)} options={[{value:'A',label:'Export A · prepared input'},{value:'B',label:'Export B · prepared input'}]}/>
-          {which!=='A'&&<p className="auto-input-remembered" role="status">Remembering Export {which} from the previous visit. Choose Export A to use the standard two-row example.</p>}
+          {which!=='A'&&<p className="auto-input-remembered" role="status">Export B is a second prepared input. The same recipe can run on either export.</p>}
         </div>}
 
-        {finished && <div className="auto-quick-start"><div><strong>Try recording from the source rows</strong><p>Choose a filter, then add it as step 1 of a new recording on Export A. The default Scenario = proposed selection narrows six rows to four.</p></div><div className="auto-quick-controls">
+        {finished && <div className="auto-quick-start"><div><strong>Try recording from the source rows</strong><p>Choose a filter, then add it as step 1 of a new recording on Export A. Scenario = proposed narrows six rows to four.</p></div><div className="auto-quick-controls">
           <AutomationListbox label="Filter column" value={field} disabled={!!pending} onChange={next=>{setField(next as typeof field);setValue(next==='scenario'?'proposed':'10-year')}} options={[{value:'scenario',label:'Scenario'},{value:'storm_event',label:'Storm event'}]}/>
           <AutomationListbox label="Filter value" value={value} disabled={!!pending} onChange={setValue} options={(field==='scenario'?['proposed','existing']:['10-year','100-year']).map(option=>({value:option,label:option}))}/>
           <button type="button" className="auto-button" disabled={!!pending} onClick={startWithDefaultFilter}>Add filter</button>
         </div></div>}
 
-        {recording && <div className="auto-operations" aria-label="Table operations">
+        {(recording||!finished) && <div className="auto-operations" aria-label="Table operations">
           <div className="auto-control-row">
             <AutomationListbox label="Filter column" value={field} onChange={next=>{setField(next as typeof field);setValue(next==='scenario'?'proposed':'10-year')}} options={[{value:'scenario',label:'Scenario'},{value:'storm_event',label:'Storm event'}]}/>
             <AutomationListbox label="Filter value" value={value} onChange={setValue} options={(field==='scenario'?['proposed','existing']:['10-year','100-year']).map(option=>({value:option,label:option}))}/>
-            <button type="button" className="auto-button" disabled={steps.length>=16||!available.includes(field)} onClick={()=>append({op:'filter',column:field,value})}>Add filter</button>
+            <button type="button" className="auto-button" disabled={!recording||steps.length>=16||!available.includes(field)} onClick={()=>append({op:'filter',column:field,value})}>Add filter</button>
           </div>
-          <p className="auto-filter-hint">Filters narrow the rows. Add one, then check the preview — the row count updates after each step.</p>
+          <p className="auto-filter-hint">{!recording?'Select “Record table steps” to enable these controls.':!available.includes(field)?'This column was removed by a Keep columns step. Resume with an available column or remove that step.':steps.length>=16?'A recipe can have up to 16 steps. Remove a step to continue.':'Filters narrow the rows. The preview updates after each step.'}</p>
           <fieldset className="auto-columns"><legend>Columns to keep</legend>
             {available.map(column=><label key={column}><input type="checkbox" checked={picked.includes(column)} onChange={event=>{
               const checked=event.target.checked
               setPicked(previous=>checked?[...previous,column]:previous.filter(item=>item!==column))
             }}/>{labels[column]}</label>)}
-            <button type="button" className="auto-button" disabled={steps.length>=16||!picked.some(column=>available.includes(column))} onClick={()=>append({op:'select',columns:available.filter(column=>picked.includes(column))})}>Keep selected columns</button>
+            <button type="button" className="auto-button" disabled={!recording||steps.length>=16||!picked.some(column=>available.includes(column))} onClick={()=>append({op:'select',columns:available.filter(column=>picked.includes(column))})}>Keep selected columns</button>
           </fieldset>
-          <button type="button" className="auto-button" disabled={steps.length>=16||!available.includes('basin_id')} onClick={()=>append({op:'sort',column:'basin_id'})}>Sort Basin ascending</button>
+          <button type="button" className="auto-button" disabled={!recording||steps.length>=16||!available.includes('basin_id')} onClick={()=>append({op:'sort',column:'basin_id'})}>Sort Basin ascending</button>
         </div>}
 
         <div className="auto-table-header"><strong>{showTransformed?'Export '+which+' · Table preview':'Export '+which}</strong>
           {!!steps.length ? <button type="button" className="auto-button subtle" onClick={()=>setShowSource(previous=>!previous)}>{showSource?'View transformed rows':'View source rows'}</button> : <span>Prepared example</span>}
         </div>
-        {table ? <RunoffTable name={showTransformed?'Transformed input preview':'Input rows'} data={table}/> : <p className="auto-empty" role="status">{loadError||error||runError?'Preview unavailable. Reload the preview to validate the current input.':'Loading prepared sample…'}</p>}
+        {table ? <RunoffTable name={showTransformed?'Transformed input preview':'Input rows'} data={table}/> : <p className="auto-empty" role="status">{loadError||error||runError?'Preview unavailable. Reload the preview to validate the current input.':`Preparing recipe preview. ${bundledExports[which].rows.length} source rows are available.`}</p>}
+        {showTransformed && !preview && !error && <p className="auto-preview-pending" role="status">Checking the recorded steps against the prepared input. {currentSource?.rows.length??bundledExports[which].rows.length} source rows are available; the transformed count will appear when ready.</p>}
         {currentSource && table && <div className="auto-data-summary"><ProgressRing value={table.rows.length} total={currentSource.rows.length} label={showTransformed?'Rows retained':'Rows in this export'} detail={showTransformed?'The table reflects your recorded steps.':'Start recording to filter and shape the summary.'} tone="lilac"/><div className="auto-column-count"><strong>{table.columns.length}</strong><span>columns</span></div></div>}
         {finished && preview && <div className="auto-approval">
           <div className="auto-approval-copy"><strong>{approval?'Run approved':'Review before running'}</strong>
             <p>Check the preview and generated Python before approving. Approval covers one run on this export.</p>
             <p className="auto-fingerprint" title={fingerprintHelp}>Fingerprint — recipe <code>{short(preview.fingerprints.recipe)}</code> + input Export {which} <code>{short(preview.fingerprints.input)}</code>. These codes identify the exact recipe and input.</p>
-            {lastApproved && !approval && <p className="auto-fingerprint-history" title={fingerprintHelp}>{fingerprintChanged?'Approval revoked — previous':'Previous approval no longer applies —'} recipe <code>{short(lastApproved.fingerprints.recipe)}</code> + input Export {lastApproved.which} <code>{short(lastApproved.fingerprints.input)}</code></p>}
+            {lastApproved && !approval && <p className="auto-fingerprint-history" title={fingerprintHelp}>{lastRunId&&!fingerprintChanged?`Approval used for Run ${lastRunId}. Approve again to run.`:'The recipe or input changed. Approve the new combination before running.'} Previous recipe <code>{short(lastApproved.fingerprints.recipe)}</code> on Export {lastApproved.which} <code>{short(lastApproved.fingerprints.input)}</code>.</p>}
           </div>
-          {!approval && pending!=='run' && <label className="auto-approver">Approver name or initials<input aria-label="Approver name or initials" placeholder="Name or initials and role" maxLength={80} value={approver} disabled={!!pending} onChange={event=>setApprover(event.target.value)}/></label>}
+          {!approval && pending!=='run' && <label className="auto-approver">Approver name or initials<input aria-label="Approver name or initials" placeholder="Name or initials and role" maxLength={80} value={approver} disabled={!!pending} onChange={event=>setApprover(event.target.value)}/><small>Any name is a demo label; identity is not verified.</small></label>}
           {!approval && pending!=='run' && <button className="auto-button solid" disabled={!!pending||!approver.trim()} onClick={requestApproval}>
             {pending==='approve'?'Approving…':'Approve this run'}</button>}
           {!approval && pending!=='run' && <p className="auto-approval-hint">{approver.trim()?'Review the run details before confirming.':'Approval is disabled until you enter a name or initials.'}</p>}
@@ -415,14 +450,15 @@ export default function Automation(){
       <section className="panel auto-card auto-recipe">
         <div className="auto-heading"><div><div className="auto-kicker"><ListChecks size={15}/> Reusable workflow</div><h2>Recorded steps</h2>{finished && <p className="auto-recipe-name">{name}</p>}</div>
           {recording && <span className="auto-pill is-recording"><CircleDot size={13}/>Recording</span>}</div>
-        {!steps.length ? <div className="auto-start"><ScanLine size={23}/><p>{recording ? 'In Your runoff data, use Add filter to record your first step. Each table action appears here.' : 'Start recording to reveal the table controls. Each filter, column selection, and sort becomes a reusable step.'}</p></div> :
-          <ol className="auto-steps">{steps.map((step,index)=><li key={index}><span>{index+1}</span>{describe(step)}</li>)}</ol>}
+        {!steps.length ? <div className="auto-start"><ScanLine size={23}/><p>{recording ? 'In Your runoff data, use Add filter to record your first step. Each table action appears here.' : 'The table controls are shown beside the data. Select Record table steps to enable them.'}</p></div> :
+          <ol className="auto-steps">{steps.map((step,index)=><li key={index}><span>{index+1}</span>{describe(step)}<button type="button" className="auto-remove-step" aria-label={`Remove step ${index+1}: ${describe(step)}`} disabled={!!pending} onClick={()=>removeStep(index)}>Remove</button></li>)}</ol>}
         {namedTaskMismatch && <p role="alert" className="auto-recipe-warning">This recipe is named for a proposed 10-year summary, but its steps differ from the four-step example. Check the filters and columns before running.</p>}
-        {!recording && !finished && <button className="auto-button solid" onClick={()=>setRecording(true)}>Record table steps</button>}
+        {!recording && !finished && <button className="auto-button solid" onClick={startRecording}>Record table steps</button>}
         {finished && <button className="auto-button auto-new-recording" onClick={startRecording}>Record table steps</button>}
         {(recording||finished) && <div className="auto-name"><label htmlFor="auto-name">Recipe name</label><input id="auto-name" maxLength={80} value={name} disabled={!!pending} onChange={event=>{setName(event.target.value);setApproval(undefined);setError('')}}/>
-          {recording ? <button className="auto-button solid" disabled={!steps.length||!name.trim()||!preview} onClick={()=>{setFinished(true);setRecording(false)}}>Finish recording</button> : <>
-            <button className="auto-button auto-save" disabled={!preview||!!pending||(!matchingRecipe&&recipes.length>=MAX_RECIPES)} onClick={saveRecipe}><Save size={15}/>{matchingRecipe?'Update saved recipe':'Save recipe'}</button>
+          {recording ? <button className="auto-button solid" disabled={!steps.length||!name.trim()||!preview} onClick={()=>{setFinished(true);setRecording(false)}}>Finish recording — review</button> : <>
+            <button className="auto-button auto-save" disabled={!preview||!!pending||(!matchingRecipe&&recipes.length>=MAX_RECIPES)} onClick={saveRecipe}><Save size={15}/>{matchingRecipe?'Update saved recipe':'Save recipe to library'}</button>
+            <p className="auto-save-status" role="status">{savedVersion?'This recipe is saved in your library.':'Unsaved changes — finish reviewing, then save to your library.'}</p>
             <p className="auto-save-hint">{matchingRecipe?'Updates the saved recipe with this name. Use a new name to save a separate copy.':recipes.length>=MAX_RECIPES?'Your library is full. Use an existing name to update that recipe.':'Keep these steps in your library. Save up to 12 named recipes.'}</p>
           </>}
         </div>}
@@ -431,13 +467,13 @@ export default function Automation(){
             <button className="auto-button subtle" aria-pressed={tab==='python'} onClick={()=>setTab('python')}>Python</button>
             <button className="auto-button subtle" aria-pressed={tab==='json'} onClick={()=>setTab('json')}>JSON</button>
           </div>
-          <p className="auto-code-hint">{'Read-only · Scroll to inspect the full '+(tab==='python'?'Python':'recipe')}</p>
+          <p className="auto-code-hint">{'Read-only · Long lines wrap so you can inspect the full '+(tab==='python'?'Python':'recipe')}</p>
           <p className="auto-code-boundary">The code comes only from the steps you recorded. There is nowhere to type or upload code, so no other code can run.</p>
           <pre className="auto-code" tabIndex={0} aria-label={tab==='python'?'Generated Python':'JSON recipe'}><code>{tab==='python'?preview.code:JSON.stringify(preview.recipe,null,2)}</code></pre>
           <div className="auto-downloads">
             <button className="auto-button subtle" onClick={()=>downloadDraft('SYN-001_synthetic_recipe.json',JSON.stringify(preview.recipe,null,2))}><Download size={14}/>Recipe</button>
             <button className="auto-button subtle" onClick={()=>downloadDraft('SYN-001_synthetic_summary.py',preview.code,'text/x-python')}><Code2 size={15}/>Python</button>
-            <button className="auto-button subtle" disabled={!!pending} onClick={()=>{setFinished(false);setRecording(true);setApproval(undefined)}}>Edit steps</button>
+            <button className="auto-button subtle" disabled={!!pending} onClick={()=>{setFinished(false);setRecording(true);setApproval(undefined)}}>Resume recording</button>
           </div>
         </>}
         {recording && !!steps.length && <button className="auto-button subtle" onClick={()=>{setSteps(previous=>previous.slice(0,-1));setError('')}}>Undo last step</button>}

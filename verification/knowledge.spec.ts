@@ -105,7 +105,8 @@ test('two-part questions cite each supported passage and name unsupported parts'
   for(const item of evidence.slice(0,10)){
     const category=page.getByRole('button',{name:item.id==='Q01'||item.id==='Q02'||item.id==='Q10'?'Getting started':item.id==='Q05'||item.id==='Q06'||item.id==='Q07'||item.id==='Q08'?'Calculations & models':'Review & issue',exact:true})
     await category.click()
-    await expect(page.locator('.knowledge-examples').getByRole('button',{name:item.question,exact:true})).toBeVisible()
+    const suggestions=page.locator(item.question==='Can the preparer alone complete the document review?'?'.knowledge-proof':'.knowledge-examples')
+    await expect(suggestions.getByRole('button',{name:item.question,exact:true})).toBeVisible()
   }
   await page.getByRole('button',{name:'Calculations & models',exact:true}).click()
   await page.locator('.knowledge-examples').getByRole('button',{name:register,exact:true}).click()
@@ -209,7 +210,7 @@ test('Knowledge shows the citation, preserves the answer, exports it, and distin
   const question = page.getByRole('textbox', {name:'Question', exact:true})
   const ask = page.getByRole('button', {name:'Find answer',exact:true})
   await expect(ask).toBeDisabled()
-  await page.locator('.knowledge-examples').getByRole('button',{name:evidence[2].question,exact:true}).click()
+  await page.locator('.knowledge-proof').getByRole('button',{name:evidence[2].question,exact:true}).click()
   await ask.click()
   const citation = page.getByRole('button',{name:'Open citation 1: Review completion'})
   await expect(citation).toBeVisible()
@@ -317,7 +318,7 @@ test('reset cancels pending answers and a delayed response cannot replace a newe
   await expect(page.getByRole('status')).toContainText('Searching the current documents')
   await expect(question).toBeDisabled()
   await expect(page.getByRole('button', {name:'Searching…'})).toBeDisabled()
-  await expect(page.locator('.knowledge-examples').getByRole('button', {name:evidence[2].question, exact:true})).toBeDisabled()
+  await expect(page.locator('.knowledge-proof').getByRole('button', {name:evidence[2].question, exact:true})).toBeDisabled()
   await page.screenshot({path:info.outputPath('knowledge-pending.png')})
   await page.getByRole('button', {name:/Reset demo/}).click()
   await expect(question).toBeEnabled()

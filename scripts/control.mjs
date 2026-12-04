@@ -234,7 +234,7 @@ async function start() {
         await button('Add filter').click()
         await button('Keep selected columns').click()
         await button('Sort Basin ascending').click()
-        await button('Finish recording').click()
+        await button('Finish recording — review').click()
         await page.getByRole('combobox',{name:'Input export',exact:true}).click()
         await page.getByRole('option',{name:`Export ${sample} · prepared input`,exact:true}).click()
         await expect(button('Approve this run')).toBeDisabled()
@@ -253,7 +253,7 @@ async function start() {
         await page.getByRole('textbox', {name:'Recipe name', exact:true}).fill(name)
         await settle()
         if (await button('Update saved recipe').count()) throw new Error('A recipe with this name already exists. Choose a new name, or use the explicit Update saved recipe action.')
-        await button('Save recipe').click()
+        await button('Save recipe to library').click()
         await expect(page.getByRole('region', {name:'Recipe library', exact:true}).getByRole('status')).toHaveText(`Saved “${name}” in this browser.`)
         break
       }

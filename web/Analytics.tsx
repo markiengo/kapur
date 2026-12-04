@@ -17,6 +17,7 @@ export function MetricBars({items,compact=false}:{items:MetricPair[];compact?:bo
       <div className="metric-row-title"><strong>{item.label}</strong><span className="metric-delta">{delta>0?'+':''}{format(delta)} {item.unit}</span></div>
       <div className="metric-track"><span className="metric-fill before" style={{width:Math.abs(item.before)/max*100+'%'}}/><span className="metric-fill after" style={{width:Math.abs(item.after)/max*100+'%'}}/></div>
       <div className="metric-values"><span>{format(item.before)} → <strong>{format(item.after)} {item.unit}</strong></span></div>
+      <small className="metric-scale">Scale: 0–{format(max)} {item.unit}</small>
     </div>})}
   </div>
 }

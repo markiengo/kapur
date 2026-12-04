@@ -17,7 +17,7 @@ async function activate(page:Page, name:string) {
 
 test('revision review and source inspection work with the keyboard',async ({page},info) => {
   await page.goto('/changes')
-  await activate(page,'Recompute comparison')
+  await activate(page,'Compare revisions')
   const totals=page.getByLabel('Comparison totals')
   await expect(totals).toContainText('3 changed')
   await expect(totals).toBeFocused()
@@ -65,12 +65,12 @@ test('automation can be recorded, approved, executed, and downloaded with the ke
   await activate(page,'Add filter')
   await activate(page,'Keep selected columns')
   await activate(page,'Sort Basin ascending')
-  await activate(page,'Finish recording')
+  await activate(page,'Finish recording — review')
   await expect(page.getByRole('button',{name:'Run automation',exact:true})).toBeDisabled()
   await tabTo(page,page.getByRole('textbox',{name:'Recipe name',exact:true}))
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('Keyboard runoff summary')
-  await activate(page,'Save recipe')
+  await activate(page,'Save recipe to library')
   await tabTo(page,page.getByRole('combobox',{name:'Saved recipe',exact:true}))
   await activate(page,'Load recipe')
   await expect(page.getByRole('button',{name:'Run automation',exact:true})).toBeDisabled()

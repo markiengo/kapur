@@ -15,6 +15,7 @@ import './workbench.css'
 import './refinement.css'
 import './analytics.css'
 import './workflow-help.css'
+import './showcase.css'
 
 const demos = [
   {path:'/changes', name:'Review revisions', icon:GitCompareArrows, component:Changes, color:'peach', title:'Review revisions', description:'Find old values in a report after calculations change.', problem:'The calculations changed. The report may still show old values.', solution:'Compare three prepared documents: original calculations, revised calculations, and the report. The app points to the exact old passage and shows the new value. A person updates the report outside this app.', input:'Baseline calculation results (v1), revised calculation results (v2), and a written report', output:'Review pass-on with source references', steps:['Compare the three columns in the prepared example. Select a value to inspect its source.','Review any report values that are still old or cannot be checked.','Flag follow-ups or record a dismissal reason. Download the pass-on for the report author.']},
@@ -45,9 +46,9 @@ function Overview(){
       </Link>)}
     </section>
     <aside className="overview-aside">
-      <section className="project-card model-snapshot"><div className="snapshot-title"><span className="project-symbol"><Layers3 size={24}/></span><span className="quiet-label">Prepared calculation results</span></div><h2>Project snapshot</h2><p>Cedar Creek / Basin B-01 · SYN-001</p>{snapshot.length ? <MetricBars compact items={snapshot}/> : <p role="status">{snapshotError?'Open the revision workflow to inspect the calculation results.':'Loading calculation values…'}</p>}<p className="analytics-note">Each metric uses its own scale.</p><Link className="snapshot-link" to="/changes">Inspect these revisions <ArrowUpRight size={16}/></Link></section>
+      <section className="project-card model-snapshot"><div className="snapshot-title"><span className="project-symbol"><Layers3 size={24}/></span><span className="quiet-label">Prepared calculation results</span></div><h2>Project snapshot</h2><p>Cedar Creek / Basin B-01 · SYN-001</p>{snapshot.length ? <MetricBars compact items={snapshot}/> : <p role="status">{snapshotError?'Open the revision workflow to inspect the calculation results.':'Loading calculation values…'}</p>}<p className="analytics-note">Peak outflow is the highest flow rate (cfs). Storage volume is the water held (ft³). Each bar starts at zero and uses the scale shown beside its value.</p><Link className="snapshot-link" to="/changes">Inspect these revisions <ArrowUpRight size={16}/></Link></section>
       <section className="start-note"><h2>Start with a revision</h2><p>Calculation results have changed. Does the report still quote the right values?</p><Link to="/changes">Review the example <ArrowRight size={16}/></Link></section>
-      <p className="prototype-note">A local demonstration with fictional project data. Each workflow can be reset and explored again.</p>
+      <p className="prototype-note">A demonstration with fictional project data. Each workflow can be reset and explored again.</p>
     </aside>
   </div>
 }
@@ -76,9 +77,9 @@ function App(){
     <a className="skip-link" href="#main">Skip to workspace</a>
     <header className="app-header"><Link to="/" className="brand"><Layers3 size={27} strokeWidth={1.6}/><span>kapur<span className="brand-divider"/> <small>Engineering lab</small></span></Link>
       <nav className="top-nav" aria-label="Workspace"><Link aria-current={active ? undefined : 'page'} to="/"><span className="nav-label"><LayoutGrid size={15}/>Overview</span>{!active && <motion.span className="nav-selection" layoutId="nav-selection" aria-hidden="true" transition={{duration:.24,ease:[.22,1,.36,1]}}/>}</Link>{demos.map(({path,name,icon:Icon})=><Link key={path} aria-current={active?.path === path ? 'page' : undefined} to={path}><span className="nav-label"><Icon size={15}/>{name}</span>{active?.path===path && <motion.span className="nav-selection" layoutId="nav-selection" aria-hidden="true" transition={{duration:.24,ease:[.22,1,.36,1]}}/>}</Link>)}</nav>
-      <div className="header-end"><span className="local-label"><span className="live-dot"/>Local demo</span><span className="workspace-avatar" aria-label="Kapur workspace">K</span></div>
+      <div className="header-end"><span className="local-label"><span className="live-dot"/>Synthetic demo data</span><span className="workspace-avatar" aria-label="Kapur workspace">K</span></div>
     </header>
-    <aside className="sidebar"><nav aria-label="Quick access"><Link to="/" aria-label="Project overview" title="Project overview" aria-current={!active?'page':undefined}><LayoutGrid size={21}/></Link>{demos.map(({path,name,icon:Icon,color})=><Link className={color} key={path} to={path} aria-label={name} title={name} aria-current={active?.path===path?'page':undefined}><Icon size={21}/></Link>)}</nav><button className="rail-help" aria-label="How to use this workspace" aria-expanded={help} aria-controls={help ? 'workflow-help' : undefined} onClick={event=>toggleHelp(event.currentTarget)}><HelpCircle size={21}/></button></aside>
+    <aside className="sidebar"><nav aria-label="Workspace sections"><Link to="/" aria-label="Project overview" title="Project overview" data-label="Overview" aria-current={!active?'page':undefined}><LayoutGrid size={21}/></Link>{demos.map(({path,name,icon:Icon,color})=><Link className={color} key={path} to={path} aria-label={name} title={name} data-label={name} aria-current={active?.path===path?'page':undefined}><Icon size={21}/></Link>)}</nav><button className="rail-help" aria-label="How to use this workspace" aria-expanded={help} aria-controls={help ? 'workflow-help' : undefined} onClick={event=>toggleHelp(event.currentTarget)}><HelpCircle size={21}/></button></aside>
     <main className="workspace" id="main" tabIndex={-1}>
       <div className="topline"><span><Link to="/"><FolderOpen size={14}/>Projects</Link><ChevronRight size={13}/>Cedar Creek<span className="project-id">SYN-001</span></span><span className="sample">Example workspace</span></div>
       <header className="page-head"><div><h1 id="page-title" tabIndex={-1}>{active?.title ?? 'Cedar Creek workbench'}</h1><p>{active?.description ?? 'Three working prototypes for Kapur, built on synthetic data.'}</p></div>{active && <button className="help-button" aria-expanded={help} aria-controls={help ? 'workflow-help' : undefined} onClick={event=>toggleHelp(event.currentTarget)}><HelpCircle size={16}/>How it works</button>}</header>
@@ -90,7 +91,7 @@ function App(){
           <ul className="workflow-help-links">{demos.map(demo=><li key={demo.path}><Link to={demo.path}>{demo.name}</Link>{demo.description}</li>)}</ul>}
       </section>}
       <AnimatePresence mode="wait" initial={false}><motion.div key={pathname} className="route-content" initial={{opacity:0,y:reducedMotion?0:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reducedMotion?0:-4}} transition={{duration:reducedMotion?0:.18,ease:[.22,1,.36,1]}}>{Demo ? <Demo/> : <Overview/>}</motion.div></AnimatePresence>
-      <footer className="project-foot"><span>Kapur Engineering Lab</span><span>Synthetic data · Local demonstration</span></footer>
+      <footer className="project-foot"><span>Kapur Engineering Lab</span><span>Synthetic demo data</span></footer>
     </main>
   </div>
 }

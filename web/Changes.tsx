@@ -81,7 +81,7 @@ export default function Changes(){
   const unreviewed = run?.findings.filter(item=>item.state==='unreviewed').length ?? 0
   const handoff = run ? reviewHandoff(run) : []
   const latestDecision = run?.history.filter(entry=>entry.findingId===finding?.id).at(-1)
-  const currentStep = run ? 1 : 0
+  const currentStep = run ? 2 : 0
   const fixed = run?.references.filter(item=>item.kind==='current' && changed(item.before,item.after)).length ?? 0
   const stale = run?.findings.filter(item=>item.kind==='stale').length ?? 0
   const current = run?.references.filter(item=>item.kind==='current').length ?? 0
@@ -121,8 +121,7 @@ export default function Changes(){
 
   async function choosePacket(next:Packet, reset=false){
     setResetWarning(false)
-    const previousRunId=reset?undefined:run?.id
-    if(reset){reviewSession.current=crypto.randomUUID();localStorage.setItem(sessionKey,reviewSession.current)}
+    reviewSession.current=crypto.randomUUID();localStorage.setItem(sessionKey,reviewSession.current)
     setBusy(true); setError(null); setMessage('')
     setPacket(next); setDocuments(null); setRun(null); setSelected(''); setSource(null); setKind(''); setReview(''); setReason('')
     localStorage.removeItem(storageKey)
@@ -130,8 +129,8 @@ export default function Changes(){
       if(reset){
         setDocuments(await request('/inputs/'+next,isDocuments))
       } else {
-        showRun(await request('/runs',isRun,{packet:next,session:reviewSession.current,previousRunId}))
-        setMessage('Comparison ready. Matching review decisions and notes were retained.')
+        showRun(await request('/runs',isRun,{packet:next,session:reviewSession.current}))
+        setMessage('Example switched. Review decisions from the previous example were cleared.')
       }
     }catch(cause){setError(failure(cause,{kind:'packet',packet:next}))}
     finally{setBusy(false)}
@@ -145,7 +144,7 @@ export default function Changes(){
       focusResults.current=true
       showRun(result)
       setSource(null); setKind(''); setReview(''); setReason('')
-      setMessage('Comparison complete. Matching review decisions and notes were retained.')
+      setMessage(previousRunId?'Comparison complete. Review decisions for matching findings were retained.':'Comparison complete. Review the findings below.')
     }catch(cause){setError(failure(cause,{kind:'compare'}))}
     finally{setBusy(false)}
   }
@@ -209,7 +208,7 @@ export default function Changes(){
       <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy || !documents} onClick={()=>void compare()}><GitCompareArrows size={17}/> {run?'Recompute comparison':'Compare revisions'}</button><button className="cp-button cp-quiet" disabled={busy} onClick={()=>run?.history.length?setResetWarning(true):void choosePacket('baseline',true)}><RotateCcw size={15}/> Reset demo</button></div>
       {resetWarning && <section className="cp-reset-warning" aria-label="Confirm review reset"><strong>Reset clears the recorded review decisions in this demo.</strong><p>Download the pass-on first if you need the notes and decision history.</p><div className="cp-actions"><button className="cp-button" onClick={()=>download('handoff')}>Download pass-on (Markdown)</button><button className="cp-button" onClick={()=>download('evidence')}>Download pass-on (JSON)</button><button className="cp-button" onClick={()=>setResetWarning(false)}>Cancel reset</button><button className="cp-button cp-primary" onClick={()=>void choosePacket('baseline',true)}>Reset and clear decisions</button></div></section>}
     </section>
-    {error && <div className="cp-alert" role="alert"><span>{error.message}</span>{error.recovery && <button className="cp-button" disabled={busy} onClick={()=>{if(error.recovery)void retry(error.recovery)}}>Retry request</button>}</div>}
+    {error?.recovery && <div className="cp-alert" role="alert"><span>{error.message}</span><button className="cp-button" disabled={busy} onClick={()=>{if(error.recovery)void retry(error.recovery)}}>Retry request</button></div>}
     <div className="cp-message" role="status">{message || (busy ? 'Working…' : '')}</div>
     <dialog ref={sourceDialog} className="panel cp-source" aria-label="Source preview" onClose={()=>setSource(null)}>
     {source && documents && <>
@@ -239,7 +238,8 @@ export default function Changes(){
             <blockquote>{finding.report.text}<span className={'cp-source-verdict '+finding.kind}>{finding.kind==='stale'?`⚠ Still old — says ${format(finding.report)}, revised is ${format(finding.after)}`:"? Can't check — no calculation row"}</span></blockquote>
             <p className="cp-what-to-do"><strong>What to do</strong>{reviewHandoff(run).flatMap(group=>group.items).find(item=>item.finding.id===finding.id)?.nextStep}</p>
             {latestDecision?.reason && <p className="cp-saved-note"><strong>Saved reviewer note</strong>{latestDecision.reason}</p>}
-            <label className="cp-field">Dismissal reason or follow-up note<textarea ref={reasonInput} disabled={busy} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} placeholder="Required to dismiss; optional when flagging" rows={2}/></label>
+            <label className="cp-field">Dismissal reason or follow-up note<textarea ref={reasonInput} disabled={busy} value={reason} maxLength={500} onChange={e=>{setReason(e.target.value);if(error?.recovery===null)setError(null)}} placeholder="Required to dismiss; optional when flagging" rows={2}/></label>
+            {error && !error.recovery && <p className="cp-alert" role="alert">{error.message}</p>}
             <div className="cp-actions"><button className="cp-button cp-primary" disabled={busy} onClick={()=>void decide('follow-up')}>Flag for follow-up</button><button className="cp-button" disabled={busy} onClick={()=>void decide('dismissed')}>Dismiss</button></div>
           </> : <p>No findings match these filters. Change a filter to continue reviewing.</p>}
         </section>
