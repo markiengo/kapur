@@ -225,50 +225,48 @@ async function start() {
         return actionResponse('/api/knowledge/answer', () => button('Find answer').click())
       case 'automation': {
         const sample = first ?? 'A'
-        if (!['A','B'].includes(sample)) throw new Error('Use export A or B.')
-        await reset('automation')
-        await button('Record table steps').click()
-        await button('Add filter').click()
-        await page.getByRole('combobox', {name:'Filter column', exact:true}).click()
-        await page.getByRole('option',{name:'Storm event',exact:true}).click()
-        await button('Add filter').click()
-        await button('Keep selected columns').click()
-        await button('Sort Basin ascending').click()
-        await button('Finish recording — review').click()
-        await page.getByRole('combobox',{name:'Input export',exact:true}).click()
-        await page.getByRole('option',{name:`Export ${sample} · prepared input`,exact:true}).click()
-        await expect(button('Approve this run')).toBeDisabled()
-        await expect(button('Run automation')).toBeDisabled()
+        if (!['A','B'].includes(sample)) throw new Error('Use sample A or B.')
+        await newSession()
+        await open('automation')
+        for (const name of ['Start recording','Use sample calculation','Check report','Summary table','Update from calculation','Check procedure','Package handoff','End recording']) await button(name).click()
         await settle()
-        return {input:sample, approved:false, python:await page.getByLabel('Generated Python', {exact:true}).innerText()}
+        return {input:sample, approved:false}
       }
-      case 'automation-approve':
-        await page.getByRole('textbox', {name:'Approver name or initials'}).fill('Demo operator · reviewer')
-        await expect(button('Approve this run')).toBeEnabled()
-        await button('Approve this run').click()
-        return actionResponse('/api/automation/approve', () => page.getByRole('region',{name:'Confirm run approval'}).getByRole('button',{name:'Confirm approval'}).click())
       case 'automation-save': {
         const name = first?.trim().replace(/\s+/g, ' ')
-        if (!name || name.length > 80) throw new Error('Supply a recipe name of 1–80 characters as one quoted argument.')
-        await page.getByRole('textbox', {name:'Recipe name', exact:true}).fill(name)
+        if (!name || name.length > 80) throw new Error('Supply a task name of 1–80 characters as one quoted argument.')
+        if (await page.locator('.wf-saved-row strong').filter({hasText:name}).count()) throw new Error('A task with this name already exists.')
+        await page.getByRole('textbox',{name:'Name this task'}).fill(name)
+        await button('Save task').click()
         await settle()
-        if (await button('Update saved recipe').count()) throw new Error('A recipe with this name already exists. Choose a new name, or use the explicit Update saved recipe action.')
-        await button('Save recipe to library').click()
-        await expect(page.getByRole('region', {name:'Recipe library', exact:true}).getByRole('status')).toHaveText(`Saved “${name}” in this browser.`)
-        break
+        return {name}
       }
-      case 'automation-load':
-        if (!first?.trim()) throw new Error('Supply a saved recipe name as one quoted argument.')
+      case 'automation-load': {
+        if (!first?.trim()) throw new Error('Supply a saved task name as one quoted argument.')
         await open('automation')
-        await page.getByRole('combobox', {name:'Saved recipe', exact:true}).click()
-        await page.getByRole('option',{name:first,exact:true}).click()
-        await button('Load recipe').click()
-        await expect(button('Approve this run')).toBeDisabled()
-        await expect(button('Run automation')).toBeDisabled()
-        return {name:first, approved:false, python:await page.getByLabel('Generated Python', {exact:true}).innerText()}
+        const row = page.locator('.wf-saved-row').filter({hasText:first.trim()})
+        if (!await row.count()) throw new Error('Saved task not found.')
+        await row.getByRole('button',{name:'Run'}).click()
+        await settle()
+        return {name:first,approved:false}
+      }
+      case 'automation-select': {
+        if (!['A','B'].includes(first)) throw new Error('Use sample A or B.')
+        await button('Sample calculation '+first).click()
+        await settle()
+        return {input:first}
+      }
+      case 'automation-approve': {
+        if (!await button('Continue to approval').count() && !await page.getByRole('textbox',{name:'Your name or initials'}).count()) await page.locator('.wf-saved-row').last().getByRole('button',{name:'Run'}).click()
+        if (await button('Continue to approval').count()) await button('Continue to approval').click()
+        await page.getByRole('textbox',{name:'Your name or initials'}).fill('Demo operator · reviewer')
+        await button('Approve this run').click()
+        await settle()
+        return {id:'staged'}
+      }
       case 'automation-run': {
-        if (!(await button('Run automation').isEnabled())) throw new Error('Review and approve the current recipe before running it.')
-        const receipt = await actionResponse('/api/automation/run', () => button('Run automation').click())
+        if (!await button('Confirm approval and run').count()) throw new Error('Review and approve the current task before running it.')
+        const receipt = await actionResponse('/api/automation/run', () => button('Confirm approval and run').click())
         if (receipt.state !== 'Succeeded') throw new Error(`Automation failed: ${JSON.stringify(receipt)}`)
         return receipt
       }
