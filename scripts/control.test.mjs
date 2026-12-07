@@ -91,7 +91,7 @@ test('CLI drives all three real workflows, preserves failure evidence, isolates 
     assert.match(duplicate.error,/already exists/)
     assert.ok((await success('automation-approve')).id)
     assert.equal((await success('automation-load','CLI runoff summary')).approved,false)
-    await success('automation-select','B')
+    await success('select','Input export','B')
     const unapproved = await command('automation-run')
     assert.equal(unapproved.ok,false)
     assert.match(unapproved.error,/approve/)
@@ -100,7 +100,7 @@ test('CLI drives all three real workflows, preserves failure evidence, isolates 
     const receipt = await success('automation-run')
     assert.equal(receipt.state,'Succeeded')
     assert.equal(receipt.output_rows,2)
-    const download = (await success('download','link','Download summary CSV')).path
+    const download = (await success('download','link','Summary CSV')).path
     assert.equal(await readFile(download,'utf8'),'basin_id,peak_outflow_cfs,storage_volume_ft3\nB-01,3.6,10800\nB-02,2.2,7500\n')
     assert.equal((await command('automation-run')).ok,false, 'approval is single use')
     evidence = (await success('evidence')).files
