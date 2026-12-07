@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react'
-import {Bookmark, Check, ChevronRight, CircleDot, Code2, Download, FileSpreadsheet, ListChecks, Play, RotateCcw, Save, ScanLine, ShieldCheck} from 'lucide-react'
+import {Check, ChevronRight, CircleDot, Code2, Download, FileSpreadsheet, ListChecks, Play, RotateCcw, Save, ScanLine} from 'lucide-react'
 import './automation.css'
 import {ProgressRing} from './Analytics'
 import {columns, isSteps, MAX_RECIPES, readRecipeLibrary, recipeName, writeRecipeLibrary, DEFAULT_RECIPE_NAME, DEFAULT_RECIPE_STEPS, BUNDLED_RECIPE_ID, type Column, type SavedRecipe, type Step} from './automation-recipes'
@@ -369,17 +369,9 @@ export default function Automation(){
       <div className="auto-confirmation-actions"><button type="button" className="auto-button subtle" onClick={()=>setResetWarning(false)}>Cancel reset</button><button type="button" className="auto-button danger" onClick={reset}>Reset and clear run history</button></div>
     </section>}
 
-    <section className="auto-library" aria-label="Recipe library">
-      <div className="auto-library-intro"><span className="auto-library-icon"><Bookmark size={20}/></span><div><h2>Your recipe library <span>{recipes.length}/{MAX_RECIPES}</span></h2><p>Saved in this browser. Fresh approval for every run.</p></div></div>
-      {recipes.length>0 ? <div className="auto-library-picker"><div>
-        <AutomationListbox label="Saved recipe" value={selectedRecipeId} disabled={!!pending} onChange={setSelectedRecipeId} options={recipes.map(recipe=>({value:recipe.id,label:recipe.name}))}/><button className="auto-button" disabled={!selectedRecipe||!!pending} onClick={loadRecipe}>Load recipe</button><button className="auto-button subtle" disabled={!selectedRecipe||!!pending} onClick={deleteRecipe}>Delete recipe</button>
-      </div>{selectedRecipe && <p>{selectedRecipe.steps.length} recorded steps · {selectedRecipe.id===BUNDLED_RECIPE_ID && !selectedRecipe.updatedAt?'Bundled synthetic example':'Updated '+new Date(selectedRecipe.updatedAt).toLocaleDateString()}</p>}</div> :
-        <p className="auto-library-empty">Record steps below, then save a named recipe to reuse it.</p>}
-      {libraryNotice && <p className="auto-library-notice" role="status">{libraryNotice}</p>}
-    </section>
     {storageError && <p role="alert" className="auto-alert">{storageError}</p>}
     <section className="auto-explainer" aria-label="How this workflow works"><p><strong>Recipe</strong> A saved list of table actions, not a screen recording. It works on either export.</p><p><strong>Export B</strong> A second, slightly different input for replaying the same recipe.</p><p><strong>Fingerprints and approval</strong> Hashes identify the exact recipe and input export. Every run needs fresh approval; a name here is a demo label, not an identity check.</p><p><strong>Output</strong> Summary CSV, run receipt, executed recipe and Python, and the input CSV used for the run.</p></section>
-    <section className="auto-boundary" aria-label="What this does not do"><ShieldCheck size={20}/><div><h2>What this does not do</h2><p>It does not check whether the numbers are right. It does not prepare the export for you. It does not approve or issue a report. It repeats only the steps you recorded, on the export you choose, after you approve that run.</p><small title="SYN-001 is a fictional project label.">SYN-001 · Synthetic project example</small></div></section>
+
 
     {!finished && <div className="auto-goal"><div><strong>Practice task: prepare a 10-year runoff summary</strong><p>Keep the proposed scenario and 10-year storm. Basin, peak outflow, and storage volume are checked by default; choose “Keep selected columns” to record that step, then sort by basin.</p></div><FileSpreadsheet size={30} strokeWidth={1.3}/></div>}
 
